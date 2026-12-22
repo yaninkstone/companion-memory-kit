@@ -1,4 +1,28 @@
+# Secrets and local environment
 .env
-__pycache__/
-*.pyc
+.env.*
+*.key
+*.pem
 bot_home/.secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Local dev tools / scratch directories (e.g. portable Python used during verification)
+.tools/
+.tmp/
+
+# Runtime state created by the sample bot (do not commit real conversations)
+bot_home/conversation.jsonl
+bot_home/state.json
+bot_home/state.json.tmp
+*.log
+
+# OS junk
+.DS_Store
+Thumbs.db
