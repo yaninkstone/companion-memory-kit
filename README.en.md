@@ -99,6 +99,8 @@ python -m companion_memory --mock
 
 You can chat directly on the web page; the "Memory" sidebar on the right shows `MEMORY.md`, `memory/` topic files, `notes/wants.md`, and the latest journal entries, and it refreshes after each chat turn. By default, memory is consolidated automatically every 6 turns, and you can also click "Consolidate now". The server has only four endpoints: `GET /` (single-page HTML), `GET /api/state` (memory and recent messages), `POST /chat`, and `POST /consolidate`.
 
+![Local web chat in mock mode (UI text is currently in Chinese)](docs/screenshot.png)
+
 Other command-line usage:
 
 ```bash

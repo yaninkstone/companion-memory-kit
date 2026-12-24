@@ -99,6 +99,8 @@ python -m companion_memory --mock
 
 网页里可以直接聊天，右侧「记忆」侧栏会显示 `MEMORY.md`、`memory/` 主题文件、`notes/wants.md` 和最近日记；每轮对话后侧栏会刷新。默认每 6 轮自动整理一次记忆，也可以点「立即整理」。服务端只有四个接口：`GET /`（单页 HTML）、`GET /api/state`（记忆与最近消息）、`POST /chat`、`POST /consolidate`。
 
+![本地网页聊天（mock 模式；界面目前为中文）](docs/screenshot.png)
+
 其他命令行用法：
 
 ```bash
