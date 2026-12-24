@@ -304,6 +304,7 @@ This is a skeleton and teaching reference, not a product ready to ship:
 - No packaging configuration (`pyproject.toml` / `pip install`); run it from the repository root with `python -m companion_memory`.
 - Real API compatibility covers only the basic Chat Completions fields (`model` / `messages` / `temperature`); there are no end-to-end network tests against each provider, and all tests are based on mocks and stubbed `urllib`.
 - The offline tests have been run on Windows with Python 3.12.8; the code is written for the Python 3.10+ standard library. On Windows without symlink permission, the symlink-rejection test is skipped automatically.
+- The CLI prompts, web UI, and error messages are currently in Chinese only; there is no localisation layer yet.
 
 ---
 
