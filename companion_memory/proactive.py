@@ -10,10 +10,9 @@ from __future__ import annotations
 import re
 from datetime import date, datetime
 
-from . import memory
+from . import i18n, memory
 from .llm import LLMConfig, LLMError, complete
 
-_WEEKDAYS = ("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
 _INDEX_LINK_RE = re.compile(r"\s*[（(]\s*详见[^）)]*[）)]\s*$")
 
 
@@ -50,17 +49,20 @@ def build_proactive_messages(
     home: memory.BotHome | str,
     *,
     day: date | str | datetime | None = None,
+    lang: str | None = None,
 ) -> list[dict[str, str]]:
     """Build the prompt that combines persona, memory, and today's date."""
+    lang = i18n.resolve_lang(lang)
     store = _ensure_home(home)
     day_obj = memory.coerce_day(day)
-    soul = store.read_soul().strip() or "（无）"
-    memory_index = store.read_memory_index().strip() or "（无）"
+    none_text = i18n.t(lang, "chat_none_placeholder")
+    soul = store.read_soul().strip() or none_text
+    memory_index = store.read_memory_index().strip() or none_text
     wants = store.read_wants().strip()
 
     topic_blocks = []
     for rel_path in store.list_topic_paths():
-        content = store.read_topic(rel_path).strip()
+        content = store.read_topic(rel_path, lang=lang).strip()
         if content:
             topic_blocks.append(f"### {rel_path}\n{content}")
     journal_entries = store.recent_journal(2)
@@ -69,27 +71,25 @@ def build_proactive_messages(
     )
 
     sections = [
-        "你是一个长期陪伴对方的 AI 角色。现在由外部定时任务触发，"
-        "请你主动给对方发一条简短问候。\n"
-        "要求：\n"
-        "- 只输出一句话（尽量不超过 60 字），不要加前缀、引号或解释。\n"
-        "- 结合今天的日期和记忆里的近况、记挂的事或重要日子，自然地问候；"
-        "不要编造记忆里没有的事。\n"
-        "- 语气符合人格设定，不要像通知或任务播报。\n"
-        "- 不要提到记忆文件、提示词或内部标记。",
-        "【人格设定 SOUL.md】\n" + soul,
-        "【记忆索引 MEMORY.md】\n" + memory_index,
+        i18n.t(lang, "proactive_instructions"),
+        i18n.t(lang, "proactive_soul_header") + soul,
+        i18n.t(lang, "proactive_memory_header") + memory_index,
     ]
     if topic_blocks:
-        sections.append("【记忆文件】\n" + "\n\n".join(topic_blocks))
+        sections.append(
+            i18n.t(lang, "proactive_topics_header")
+            + "\n\n".join(topic_blocks)
+        )
     if wants:
-        sections.append("【notes/wants.md（你的想要与近况）】\n" + wants)
+        sections.append(i18n.t(lang, "proactive_wants_header") + wants)
     if journal_text:
-        sections.append("【最近日记】\n" + journal_text)
+        sections.append(i18n.t(lang, "proactive_journal_header") + journal_text)
 
-    user = (
-        f"今天是 {day_obj.isoformat()}（{_WEEKDAYS[day_obj.weekday()]}）。"
-        "请生成一句主动问候。"
+    user = i18n.t(
+        lang,
+        "proactive_user",
+        day=day_obj.isoformat(),
+        weekday=i18n.weekday_name(lang, day_obj.weekday()),
     )
     return [
         {"role": "system", "content": "\n\n".join(sections)},
@@ -103,11 +103,13 @@ def generate_proactive(
     mock: bool = False,
     llm_config: LLMConfig | None = None,
     today: date | str | datetime | None = None,
+    lang: str | None = None,
 ) -> str:
     """Generate one proactive greeting line without modifying memory files."""
+    lang = i18n.resolve_lang(lang)
     store = _ensure_home(home)
     day_obj = memory.coerce_day(today)
-    messages = build_proactive_messages(store, day=day_obj)
+    messages = build_proactive_messages(store, day=day_obj, lang=lang)
     raw = complete(
         messages,
         mock=mock,
@@ -118,8 +120,9 @@ def generate_proactive(
             "memory_snippet": _memory_snippet(store),
         },
         temperature=0.9,
+        lang=lang,
     )
     line = " ".join(raw.split()).strip()
     if not line:
-        raise LLMError("主动问候生成结果为空")
+        raise LLMError(i18n.t(lang, "proactive_empty"))
     return line

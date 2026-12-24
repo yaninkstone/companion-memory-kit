@@ -9,7 +9,7 @@ from datetime import date
 from pathlib import Path
 from typing import Sequence
 
-from . import __version__, chat, memory, proactive
+from . import __version__, chat, i18n, memory, proactive
 from .llm import LLMError
 from .server import ServerState, serve
 
@@ -22,118 +22,150 @@ def _ensure_utf8_stdio() -> None:
             pass
 
 
-def build_parser() -> argparse.ArgumentParser:
+def _find_lang_arg(argv: Sequence[str]) -> str | None:
+    """Pre-scan argv for ``--lang`` so help and errors use the right language."""
+    found: str | None = None
+    index = 0
+    while index < len(argv):
+        token = argv[index]
+        if token == "--lang":
+            if index + 1 < len(argv):
+                value = argv[index + 1]
+                if not value.startswith("-"):
+                    found = value
+                    index += 2
+                    continue
+        elif token.startswith("--lang="):
+            found = token.split("=", 1)[1]
+        index += 1
+    return found
+
+
+def build_parser(lang: str | None = None) -> argparse.ArgumentParser:
+    lang = i18n.resolve_lang(lang)
+
+    def T(key: str, **kwargs: object) -> str:
+        return i18n.t(lang, key, **kwargs)
+
     parser = argparse.ArgumentParser(
         prog="python -m companion_memory",
-        description="长记忆 AI 陪伴 bot 的最小参考实现（文件式记忆）。",
-        epilog=(
-            "示例: python -m companion_memory --mock  |  "
-            "python -m companion_memory chat --mock  |  "
-            "python -m companion_memory proactive --mock"
-        ),
+        description=T("cli_description"),
+        epilog=T("cli_epilog"),
     )
     parser.add_argument(
         "--version", action="version", version=f"%(prog)s {__version__}"
     )
+    parser.add_argument("--lang", default=None, help=T("cli_lang_help"))
     parser.add_argument(
         "--home",
         default=None,
-        help="bot_home 目录（默认 ./bot_home，或环境变量 COMPANION_HOME）",
+        help=T("cli_home_help"),
     )
     parser.add_argument(
         "--mock",
         action="store_true",
-        help="使用确定性 mock，不调用真实模型，不需要 API key",
+        help=T("cli_mock_help"),
     )
     parser.add_argument(
-        "--date", default=None, help="覆盖今天日期 YYYY-MM-DD（演示/测试用）"
+        "--date", default=None, help=T("cli_date_help")
     )
-    parser.add_argument("--host", default="127.0.0.1", help="网页服务监听地址")
-    parser.add_argument("--port", type=int, default=8000, help="网页服务端口")
+    parser.add_argument("--host", default="127.0.0.1", help=T("cli_host_help"))
+    parser.add_argument("--port", type=int, default=8000, help=T("cli_port_help"))
     parser.add_argument(
         "--consolidate-every",
         type=int,
         default=chat.DEFAULT_CONSOLIDATE_EVERY,
-        help="每 N 轮自动整理记忆（0 关闭）",
+        help=T("cli_consolidate_every_help"),
     )
 
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
 
     def add_shared(subparser: argparse.ArgumentParser) -> None:
         subparser.add_argument(
-            "--home", default=argparse.SUPPRESS, help="bot_home 目录"
+            "--lang",
+            default=argparse.SUPPRESS,
+            help=T("cli_lang_help"),
+        )
+        subparser.add_argument(
+            "--home", default=argparse.SUPPRESS, help=T("cli_shared_home_help")
         )
         subparser.add_argument(
             "--mock",
             action="store_true",
             default=argparse.SUPPRESS,
-            help="使用确定性 mock",
+            help=T("cli_shared_mock_help"),
         )
         subparser.add_argument(
-            "--date", default=argparse.SUPPRESS, help="覆盖今天日期 YYYY-MM-DD"
+            "--date",
+            default=argparse.SUPPRESS,
+            help=T("cli_shared_date_help"),
         )
 
     serve_parser = sub.add_parser(
-        "serve", aliases=["web"], help="启动本地网页聊天（默认命令）"
+        "serve", aliases=["web"], help=T("cli_serve_help")
     )
     add_shared(serve_parser)
     serve_parser.add_argument(
-        "--host", default=argparse.SUPPRESS, help="监听地址（默认 127.0.0.1）"
+        "--host",
+        default=argparse.SUPPRESS,
+        help=T("cli_serve_host_help"),
     )
     serve_parser.add_argument(
-        "--port", type=int, default=argparse.SUPPRESS, help="端口（默认 8000）"
+        "--port", type=int, default=argparse.SUPPRESS, help=T("cli_serve_port_help")
     )
     serve_parser.add_argument(
         "--consolidate-every",
         type=int,
         default=argparse.SUPPRESS,
-        help="每 N 轮自动整理记忆（0 关闭）",
+        help=T("cli_consolidate_every_help"),
     )
 
-    chat_parser = sub.add_parser(
-        "chat", help="命令行对话（交互式，或用 --message 发一轮）"
-    )
+    chat_parser = sub.add_parser("chat", help=T("cli_chat_help"))
     add_shared(chat_parser)
     chat_parser.add_argument(
-        "--message", "-m", default=None, help="发送一条消息后退出"
+        "--message", "-m", default=None, help=T("cli_message_help")
     )
     chat_parser.add_argument(
         "--consolidate-every",
         type=int,
         default=argparse.SUPPRESS,
-        help="每 N 轮自动整理记忆（0 关闭）",
+        help=T("cli_consolidate_every_help"),
     )
     chat_parser.add_argument(
         "--recent-limit",
         type=int,
         default=chat.DEFAULT_RECENT_MESSAGES,
-        help="带入上下文的历史消息条数（默认 20）",
+        help=T("cli_chat_recent_limit_help"),
     )
     chat_parser.add_argument(
         "--max-topics",
         type=int,
         default=chat.DEFAULT_MAX_TOPICS,
-        help="每轮最多带入几个 memory 主题文件（默认 3）",
+        help=T("cli_chat_max_topics_help"),
     )
 
-    consolidate_parser = sub.add_parser("consolidate", help="手动运行一次记忆整理")
+    consolidate_parser = sub.add_parser(
+        "consolidate", help=T("cli_consolidate_help")
+    )
     add_shared(consolidate_parser)
     consolidate_parser.add_argument(
         "--recent-limit",
         type=int,
         default=chat.DEFAULT_RECENT_MESSAGES,
-        help="交给整理器的最近消息条数（默认 20）",
+        help=T("cli_consolidate_recent_limit_help"),
     )
 
     proactive_parser = sub.add_parser(
-        "proactive", help="生成一条主动问候（供外部 cron/计划任务调用）"
+        "proactive", help=T("cli_proactive_help")
     )
     add_shared(proactive_parser)
 
     return parser
 
 
-def _resolve_home(args: argparse.Namespace) -> memory.BotHome | None:
+def _resolve_home(
+    args: argparse.Namespace, lang: str
+) -> memory.BotHome | None:
     raw = (
         getattr(args, "home", None)
         or os.environ.get("COMPANION_HOME")
@@ -145,65 +177,82 @@ def _resolve_home(args: argparse.Namespace) -> memory.BotHome | None:
     path = path.resolve()
     if not path.is_dir():
         print(
-            f"找不到 bot_home 目录: {path}\n"
-            "请在仓库根目录运行（默认 ./bot_home），或用 --home 指定目录。",
+            i18n.t(lang, "cli_home_missing", path=path),
             file=sys.stderr,
         )
         return None
     return memory.BotHome(path)
 
 
-def _parse_day(args: argparse.Namespace) -> date:
+def _parse_day(args: argparse.Namespace, lang: str) -> date:
     raw = getattr(args, "date", None)
     if not raw:
         return date.today()
     try:
         return memory.coerce_day(raw)
     except ValueError as exc:
-        raise ValueError(f"--date 格式必须是 YYYY-MM-DD: {raw!r}") from exc
+        raise ValueError(
+            i18n.t(lang, "cli_bad_date", raw=raw)
+        ) from exc
 
 
-def _print_applied(applied: memory.ApplyResult) -> None:
+def _print_applied(applied: memory.ApplyResult, lang: str) -> None:
     if applied.index_lines_added:
-        print("MEMORY.md 新增索引:")
+        print(i18n.t(lang, "cli_applied_index_header"))
         for line in applied.index_lines_added:
             print("  " + line)
     if applied.files_written:
-        print("写入文件: " + ", ".join(applied.files_written))
+        print(
+            i18n.t(
+                lang,
+                "cli_applied_files",
+                files=", ".join(applied.files_written),
+            )
+        )
     if applied.journal_file:
-        print(f"追加日记: {applied.journal_file}")
+        print(
+            i18n.t(
+                lang, "cli_applied_journal", file=applied.journal_file
+            )
+        )
         if applied.journal_line:
             print("  - " + applied.journal_line)
 
 
-def _cmd_serve(args: argparse.Namespace) -> int:
-    home = _resolve_home(args)
+def _cmd_serve(args: argparse.Namespace, lang: str) -> int:
+    home = _resolve_home(args, lang)
     if home is None:
         return 2
     state = ServerState(
         home=home,
         mock=bool(getattr(args, "mock", False)),
         consolidate_every=int(getattr(args, "consolidate_every", chat.DEFAULT_CONSOLIDATE_EVERY)),
+        lang=lang,
     )
     host = getattr(args, "host", "127.0.0.1")
     port = int(getattr(args, "port", 8000))
     if not 0 <= port <= 65535:
-        print(f"端口不合法: {port}", file=sys.stderr)
+        print(
+            i18n.t(lang, "cli_bad_port", port=port), file=sys.stderr
+        )
         return 2
     try:
         serve(state, host=host, port=port)
     except OSError as exc:
-        print(f"无法启动服务器: {exc}", file=sys.stderr)
+        print(
+            i18n.t(lang, "cli_server_start_failed", exc=exc),
+            file=sys.stderr,
+        )
         return 1
     return 0
 
 
-def _cmd_chat(args: argparse.Namespace) -> int:
-    home = _resolve_home(args)
+def _cmd_chat(args: argparse.Namespace, lang: str) -> int:
+    home = _resolve_home(args, lang)
     if home is None:
         return 2
     try:
-        today = _parse_day(args)
+        today = _parse_day(args, lang)
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2
@@ -222,25 +271,40 @@ def _cmd_chat(args: argparse.Namespace) -> int:
                 recent_limit=recent_limit,
                 max_topics=max_topics,
                 today=today,
+                lang=lang,
             )
         except (LLMError, ValueError) as exc:
-            print(f"错误: {exc}", file=sys.stderr)
+            print(
+                i18n.t(lang, "cli_error", error=exc), file=sys.stderr
+            )
             return 1
         print(result.reply)
         if result.consolidated:
-            print("（已自动整理记忆）")
+            print(i18n.t(lang, "cli_auto_consolidated"))
         elif result.consolidation_error:
-            print(f"（整理记忆失败：{result.consolidation_error}）", file=sys.stderr)
+            print(
+                i18n.t(
+                    lang,
+                    "cli_consolidation_failed",
+                    error=result.consolidation_error,
+                ),
+                file=sys.stderr,
+            )
         return 0
 
-    name = memory.character_name(home)
+    name = memory.character_name(home, lang=lang)
     print(
-        f"与「{name}」对话（mock={mock}，每 {every} 轮自动整理；"
-        "输入 exit 退出）"
+        i18n.t(
+            lang,
+            "cli_chat_banner",
+            name=name,
+            mock=mock,
+            every=every,
+        )
     )
     while True:
         try:
-            line = input("你> ")
+            line = input(i18n.t(lang, "cli_input_prompt"))
         except (EOFError, KeyboardInterrupt):
             print()
             break
@@ -258,24 +322,34 @@ def _cmd_chat(args: argparse.Namespace) -> int:
                 recent_limit=recent_limit,
                 max_topics=max_topics,
                 today=today,
+                lang=lang,
             )
         except (LLMError, ValueError) as exc:
-            print(f"错误: {exc}", file=sys.stderr)
+            print(
+                i18n.t(lang, "cli_error", error=exc), file=sys.stderr
+            )
             continue
         print(f"{name}> {result.reply}")
         if result.consolidated:
-            print("（已自动整理记忆）")
+            print(i18n.t(lang, "cli_auto_consolidated"))
         elif result.consolidation_error:
-            print(f"（整理记忆失败：{result.consolidation_error}）", file=sys.stderr)
+            print(
+                i18n.t(
+                    lang,
+                    "cli_consolidation_failed",
+                    error=result.consolidation_error,
+                ),
+                file=sys.stderr,
+            )
     return 0
 
 
-def _cmd_consolidate(args: argparse.Namespace) -> int:
-    home = _resolve_home(args)
+def _cmd_consolidate(args: argparse.Namespace, lang: str) -> int:
+    home = _resolve_home(args, lang)
     if home is None:
         return 2
     try:
-        today = _parse_day(args)
+        today = _parse_day(args, lang)
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2
@@ -287,29 +361,39 @@ def _cmd_consolidate(args: argparse.Namespace) -> int:
             recent_limit=int(
                 getattr(args, "recent_limit", chat.DEFAULT_RECENT_MESSAGES)
             ),
+            lang=lang,
         )
     except (memory.ConsolidationError, LLMError, ValueError) as exc:
-        print(f"整理失败: {exc}", file=sys.stderr)
+        print(
+            i18n.t(lang, "cli_consolidate_failed", error=exc),
+            file=sys.stderr,
+        )
         return 1
-    _print_applied(applied)
+    _print_applied(applied, lang)
     return 0
 
 
-def _cmd_proactive(args: argparse.Namespace) -> int:
-    home = _resolve_home(args)
+def _cmd_proactive(args: argparse.Namespace, lang: str) -> int:
+    home = _resolve_home(args, lang)
     if home is None:
         return 2
     try:
-        today = _parse_day(args)
+        today = _parse_day(args, lang)
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2
     try:
         greeting = proactive.generate_proactive(
-            home, mock=bool(getattr(args, "mock", False)), today=today
+            home,
+            mock=bool(getattr(args, "mock", False)),
+            today=today,
+            lang=lang,
         )
     except (LLMError, ValueError) as exc:
-        print(f"生成失败: {exc}", file=sys.stderr)
+        print(
+            i18n.t(lang, "cli_proactive_failed", error=exc),
+            file=sys.stderr,
+        )
         return 1
     print(greeting)
     return 0
@@ -317,18 +401,26 @@ def _cmd_proactive(args: argparse.Namespace) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     _ensure_utf8_stdio()
-    parser = build_parser()
-    args = parser.parse_args(argv)
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    try:
+        lang = i18n.resolve_lang(_find_lang_arg(raw_argv))
+    except i18n.InvalidLanguageError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    parser = build_parser(lang)
+    args = parser.parse_args(raw_argv)
+    lang = i18n.resolve_lang(getattr(args, "lang", None))
+    args.lang = lang
     command = args.command or "serve"
     if command in ("serve", "web"):
-        return _cmd_serve(args)
+        return _cmd_serve(args, lang)
     if command == "chat":
-        return _cmd_chat(args)
+        return _cmd_chat(args, lang)
     if command == "consolidate":
-        return _cmd_consolidate(args)
+        return _cmd_consolidate(args, lang)
     if command == "proactive":
-        return _cmd_proactive(args)
-    parser.error(f"未知命令: {command}")
+        return _cmd_proactive(args, lang)
+    parser.error(i18n.t(lang, "cli_unknown_command", command=command))
     return 2
 
 

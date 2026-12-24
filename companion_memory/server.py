@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import chat, memory
+from . import chat, i18n, memory
 from .llm import LLMError
 
 MAX_REQUEST_BYTES = 64 * 1024
@@ -33,9 +33,13 @@ class ServerState:
     consolidate_every: int = chat.DEFAULT_CONSOLIDATE_EVERY
     recent_limit: int = chat.DEFAULT_RECENT_MESSAGES
     max_topics: int = chat.DEFAULT_MAX_TOPICS
+    lang: str | None = None
     lock: threading.Lock = field(
         default_factory=threading.Lock, repr=False, compare=False
     )
+
+    def __post_init__(self) -> None:
+        self.lang = i18n.resolve_lang(self.lang)
 
 
 def _applied_payload(applied: memory.ApplyResult) -> dict[str, Any]:
@@ -70,36 +74,40 @@ class CompanionHandler(BaseHTTPRequestHandler):
         self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
 
     def _read_json(self) -> dict[str, Any]:
+        lang = self.state.lang
         raw_length = self.headers.get("Content-Length")
         try:
             length = int(raw_length) if raw_length else 0
         except ValueError as exc:
-            raise ValueError("Content-Length 无效") from exc
+            raise ValueError(
+                i18n.t(lang, "server_bad_content_length")
+            ) from exc
         if length <= 0:
-            raise ValueError("请求体为空")
+            raise ValueError(i18n.t(lang, "server_empty_body"))
         if length > MAX_REQUEST_BYTES:
-            raise ValueError("请求体过大")
+            raise ValueError(i18n.t(lang, "server_body_too_large"))
         raw = self.rfile.read(length)
         try:
             data = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise ValueError("请求体不是合法的 JSON") from exc
+            raise ValueError(i18n.t(lang, "server_body_not_json")) from exc
         if not isinstance(data, dict):
-            raise ValueError("请求体必须是 JSON 对象")
+            raise ValueError(i18n.t(lang, "server_body_not_object"))
         return data
 
     def _state_payload(self) -> dict[str, Any]:
         state = self.state
         store = state.home
+        lang = state.lang
         return {
-            "name": memory.character_name(store),
+            "name": memory.character_name(store, lang=lang),
             "mock": state.mock,
             "consolidate_every": state.consolidate_every,
             "recent_limit": state.recent_limit,
             "turns_since_consolidate": store.turns_since_consolidate(),
             "memory_index": store.read_memory_index(),
             "topics": [
-                {"path": rel_path, "content": store.read_topic(rel_path)}
+                {"path": rel_path, "content": store.read_topic(rel_path, lang=lang)}
                 for rel_path in store.list_topic_paths()
             ],
             "wants": store.read_wants(),
@@ -108,19 +116,25 @@ class CompanionHandler(BaseHTTPRequestHandler):
                 for entry_day, text in store.recent_journal(2)
             ],
             "messages": store.read_recent_messages(state.recent_limit),
+            "lang": lang,
         }
 
     # -- routes ------------------------------------------------------------
     def do_GET(self) -> None:  # noqa: N802 (http.server API)
         path = urlsplit(self.path).path
         if path in ("/", "/index.html"):
-            self._send_html(PAGE_HTML)
+            self._send_html(
+                PAGE_HTML_EN if self.state.lang == "en" else PAGE_HTML
+            )
         elif path == "/api/state":
             try:
                 self._send_json(self._state_payload())
             except Exception as exc:  # pragma: no cover - defensive
                 print(f"[server] state error: {exc}", file=sys.stderr)
-                self._send_json({"error": "无法读取状态"}, 500)
+                self._send_json(
+                    {"error": i18n.t(self.state.lang, "server_state_error")},
+                    500,
+                )
         elif path == "/favicon.ico":
             self._send(204, b"", "image/x-icon")
         else:
@@ -137,14 +151,19 @@ class CompanionHandler(BaseHTTPRequestHandler):
 
     def _handle_chat(self) -> None:
         state = self.state
+        lang = state.lang
         try:
             data = self._read_json()
             message = data.get("message")
             if not isinstance(message, str) or not message.strip():
-                raise ValueError("message 必须是非空字符串")
+                raise ValueError(i18n.t(lang, "server_bad_message"))
             if len(message.strip()) > chat.MAX_USER_MESSAGE_CHARS:
                 raise ValueError(
-                    f"消息过长（最多 {chat.MAX_USER_MESSAGE_CHARS} 个字符）"
+                    i18n.t(
+                        lang,
+                        "server_message_too_long",
+                        max=chat.MAX_USER_MESSAGE_CHARS,
+                    )
                 )
         except ValueError as exc:
             self._send_json({"error": str(exc)}, 400)
@@ -158,6 +177,7 @@ class CompanionHandler(BaseHTTPRequestHandler):
                     consolidate_every=state.consolidate_every,
                     recent_limit=state.recent_limit,
                     max_topics=state.max_topics,
+                    lang=lang,
                 )
         except LLMError as exc:
             self._send_json({"error": str(exc)}, 502)
@@ -167,7 +187,9 @@ class CompanionHandler(BaseHTTPRequestHandler):
             return
         except Exception as exc:  # pragma: no cover - defensive
             print(f"[server] chat error: {exc}", file=sys.stderr)
-            self._send_json({"error": "服务器内部错误"}, 500)
+            self._send_json(
+                {"error": i18n.t(lang, "server_internal_error")}, 500
+            )
             return
         payload: dict[str, Any] = {
             "reply": result.reply,
@@ -182,6 +204,7 @@ class CompanionHandler(BaseHTTPRequestHandler):
 
     def _handle_consolidate(self) -> None:
         state = self.state
+        lang = state.lang
         try:
             self._read_json()
         except ValueError as exc:
@@ -193,6 +216,7 @@ class CompanionHandler(BaseHTTPRequestHandler):
                     state.home,
                     mock=state.mock,
                     recent_limit=state.recent_limit,
+                    lang=lang,
                 )
         except LLMError as exc:
             self._send_json({"error": str(exc)}, 502)
@@ -202,7 +226,9 @@ class CompanionHandler(BaseHTTPRequestHandler):
             return
         except Exception as exc:  # pragma: no cover - defensive
             print(f"[server] consolidate error: {exc}", file=sys.stderr)
-            self._send_json({"error": "服务器内部错误"}, 500)
+            self._send_json(
+                {"error": i18n.t(lang, "server_internal_error")}, 500
+            )
             return
         self._send_json({"ok": True, "applied": _applied_payload(applied)})
 
@@ -226,23 +252,29 @@ def make_server(
 def serve(
     state: ServerState, host: str = "127.0.0.1", port: int = 8000
 ) -> None:
+    lang = i18n.resolve_lang(state.lang)
     httpd = make_server(state, host=host, port=port)
     actual_host, actual_port = httpd.server_address[:2]
     print(
-        f"companion-memory-kit 已启动: http://{actual_host}:{actual_port} "
-        f"(mock={state.mock})",
+        i18n.t(
+            lang,
+            "server_started",
+            host=actual_host,
+            port=actual_port,
+            mock=state.mock,
+        ),
         flush=True,
     )
     if actual_host not in ("127.0.0.1", "localhost", "::1"):
         print(
-            "警告: 当前监听地址不是本机回环地址，且本地服务没有鉴权，请勿暴露到公网。",
+            i18n.t(lang, "server_exposure_warning"),
             file=sys.stderr,
             flush=True,
         )
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        print("\n已停止。", flush=True)
+        print(i18n.t(lang, "server_stopped"), flush=True)
     finally:
         httpd.server_close()
 
@@ -574,6 +606,348 @@ pre {
       await refresh();
     } catch (err) {
       byId("status").textContent = "整理失败：" + err.message;
+    } finally {
+      busy = false;
+      byId("consolidate").disabled = false;
+    }
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>
+"""
+
+PAGE_HTML_EN = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>companion-memory-kit</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f5f3ef;
+  --panel: #fffdf9;
+  --ink: #2b2a27;
+  --muted: #78736a;
+  --line: #e4ded3;
+  --accent: #5b6b4f;
+  --user: #dfe8d8;
+  --bot: #f1eee8;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+h1 { margin: 0; font-size: 18px; }
+.sub { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+.badge {
+  background: #efe3c8;
+  color: #6b5526;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.hidden { display: none; }
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 16px;
+  height: calc(100vh - 68px);
+}
+.chat, .sidebar {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-height: 0;
+}
+.chat { display: flex; flex-direction: column; }
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.msg { display: flex; }
+.msg.user { justify-content: flex-end; }
+.bubble {
+  max-width: 78%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 14px;
+}
+.msg.user .bubble { background: var(--user); border-bottom-right-radius: 4px; }
+.msg.assistant .bubble { background: var(--bot); border-bottom-left-radius: 4px; }
+.composer {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+}
+.composer input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  background: #fff;
+}
+button {
+  font: inherit;
+  padding: 9px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+button:disabled { opacity: .55; cursor: default; }
+.status {
+  min-height: 22px;
+  padding: 0 14px 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sidebar { overflow-y: auto; padding: 14px; }
+.side-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.side-head h2 { font-size: 15px; margin: 0; }
+.side-head button { background: #fff; color: var(--accent); padding: 5px 10px; font-size: 12px; }
+.hint { color: var(--muted); font-size: 12px; margin: 8px 0 12px; }
+details { border-top: 1px solid var(--line); padding: 9px 0; }
+summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.6;
+  margin: 8px 0 0;
+  color: #444;
+}
+.sidebar h3 { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+@media (max-width: 820px) {
+  main { grid-template-columns: 1fr; height: auto; }
+  .chat { min-height: 65vh; }
+  .sidebar { max-height: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="title">companion-memory-kit</h1>
+    <p class="sub" id="subtitle">A minimal long-memory companion bot with file-based memory</p>
+  </div>
+  <span id="mock-badge" class="badge hidden">mock mode</span>
+</header>
+<main>
+  <section class="chat">
+    <div id="messages" class="messages" aria-live="polite"></div>
+    <form id="chat-form" class="composer">
+      <input id="input" type="text" maxlength="4000" placeholder="Say something..." autocomplete="off" required>
+      <button id="send" type="submit">Send</button>
+    </form>
+    <div id="status" class="status"></div>
+  </section>
+  <aside class="sidebar">
+    <div class="side-head">
+      <h2>Memory</h2>
+      <button id="consolidate" type="button">Consolidate now</button>
+    </div>
+    <p id="memory-status" class="hint"></p>
+    <details open>
+      <summary>MEMORY.md memory index</summary>
+      <pre id="memory-index"></pre>
+    </details>
+    <details>
+      <summary>memory/ topic files</summary>
+      <div id="topics"></div>
+    </details>
+    <details>
+      <summary>notes/wants.md</summary>
+      <pre id="wants"></pre>
+    </details>
+    <details>
+      <summary>journal/ recent entries</summary>
+      <div id="journal"></div>
+    </details>
+  </aside>
+</main>
+<script>
+(function () {
+  "use strict";
+  var byId = function (id) { return document.getElementById(id); };
+  var busy = false;
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  function messageNode(role, content) {
+    var wrap = el("div", "msg " + role);
+    wrap.appendChild(el("div", "bubble", content));
+    return wrap;
+  }
+
+  function renderMessages(messages) {
+    var box = byId("messages");
+    box.replaceChildren();
+    messages.forEach(function (item) {
+      box.appendChild(messageNode(item.role, item.content));
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function appendMessage(role, content) {
+    var box = byId("messages");
+    box.appendChild(messageNode(role, content));
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function refresh() {
+    var res = await fetch("/api/state");
+    if (!res.ok) throw new Error("Failed to read state");
+    var state = await res.json();
+    document.title = state.name + " · companion-memory-kit";
+    byId("title").textContent = state.name;
+    byId("subtitle").textContent =
+      "File-based long-memory companion bot · " +
+      (state.mock ? "mock mode (no real model calls)" : "connected to a real model");
+    byId("mock-badge").classList.toggle("hidden", !state.mock);
+    byId("memory-index").textContent = state.memory_index.trim() || "(empty)";
+    var topics = byId("topics");
+    topics.replaceChildren();
+    state.topics.forEach(function (topic) {
+      var details = el("details");
+      details.appendChild(el("summary", "", topic.path));
+      details.appendChild(el("pre", "", topic.content.trim() || "(empty)"));
+      topics.appendChild(details);
+    });
+    byId("wants").textContent = state.wants.trim() || "(empty)";
+    var journal = byId("journal");
+    journal.replaceChildren();
+    state.journal.forEach(function (entry) {
+      journal.appendChild(el("h3", "", entry.date));
+      journal.appendChild(el("pre", "", entry.content.trim()));
+    });
+    if (state.consolidate_every > 0) {
+      var remaining = Math.max(0, state.consolidate_every - state.turns_since_consolidate);
+      byId("memory-status").textContent =
+        "Next automatic consolidation in " + remaining + " turns (every " +
+        state.consolidate_every + " turns).";
+    } else {
+      byId("memory-status").textContent =
+        'Automatic consolidation is off; click "Consolidate now" to run it manually.';
+    }
+    return state;
+  }
+
+  async function load() {
+    try {
+      var state = await refresh();
+      renderMessages(state.messages);
+      byId("status").textContent = state.mock
+        ? "Mock mode is on; replies and memory writes are deterministic examples."
+        : "Ready.";
+    } catch (err) {
+      byId("status").textContent = "Failed to load: " + err.message;
+    }
+  }
+
+  byId("chat-form").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    if (busy) return;
+    var input = byId("input");
+    var message = input.value.trim();
+    if (!message) return;
+    busy = true;
+    byId("send").disabled = true;
+    input.disabled = true;
+    appendMessage("user", message);
+    input.value = "";
+    byId("status").textContent = "The other side is typing...";
+    try {
+      var res = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: message })
+      });
+      var data = await res.json();
+      if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+      appendMessage("assistant", data.reply);
+      var note = "";
+      if (data.consolidated) note = "Memory consolidated automatically.";
+      else if (data.consolidation_error) note = "Consolidation failed: " + data.consolidation_error;
+      byId("status").textContent = note || "Replied.";
+      await refresh();
+    } catch (err) {
+      byId("status").textContent = "Failed to send: " + err.message;
+    } finally {
+      busy = false;
+      byId("send").disabled = false;
+      input.disabled = false;
+      input.focus();
+    }
+  });
+
+  byId("consolidate").addEventListener("click", async function () {
+    if (busy) return;
+    busy = true;
+    byId("consolidate").disabled = true;
+    byId("status").textContent = "Consolidating memory...";
+    try {
+      var res = await fetch("/consolidate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}"
+      });
+      var data = await res.json();
+      if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+      var applied = data.applied || {};
+      var parts = [];
+      if (applied.index_lines_added && applied.index_lines_added.length) {
+        parts.push("index +" + applied.index_lines_added.length + " lines");
+      }
+      if (applied.files_written && applied.files_written.length) {
+        parts.push("files " + applied.files_written.join(", "));
+      }
+      if (applied.journal_file) parts.push("journal " + applied.journal_file);
+      byId("status").textContent =
+        "Memory consolidated" + (parts.length ? ": " + parts.join("; ") : ".");
+      await refresh();
+    } catch (err) {
+      byId("status").textContent = "Consolidation failed: " + err.message;
     } finally {
       busy = false;
       byId("consolidate").disabled = false;

@@ -97,9 +97,11 @@ python -m companion_memory --mock
 # Open http://127.0.0.1:8000 in your browser
 ```
 
+To use the English interface and prompts, set `COMPANION_LANG=en` or pass `--lang en` (the default is Chinese, `zh`).
+
 You can chat directly on the web page; the "Memory" sidebar on the right shows `MEMORY.md`, `memory/` topic files, `notes/wants.md`, and the latest journal entries, and it refreshes after each chat turn. By default, memory is consolidated automatically every 6 turns, and you can also click "Consolidate now". The server has only four endpoints: `GET /` (single-page HTML), `GET /api/state` (memory and recent messages), `POST /chat`, and `POST /consolidate`.
 
-![Local web chat in mock mode (UI text is currently in Chinese)](docs/screenshot.png)
+![Local web chat in mock mode (default UI text is Chinese; use --lang en for English)](docs/screenshot.png)
 
 Other command-line usage:
 
@@ -121,8 +123,9 @@ python -m companion_memory proactive --mock --date 2026-01-02
 Notes:
 
 - By default it reads `bot_home/` in the current directory; use `--home <path>` or the `COMPANION_HOME` environment variable to specify another location.
+- The interface language is Chinese (`zh`) by default; pass `--lang en` or set `COMPANION_LANG=en` for English.
 - It listens on `127.0.0.1:8000` by default; `--port` and `--host` can change that (exposing it to the public internet is not recommended; see "Security and privacy").
-- `--mock` is a deterministic offline example: replies look like `（mock 回复）...`, and `consolidate` always returns one fixed index line, one piece of content appended to `memory/notes.md`, and one journal sentence; it makes no network requests and needs no API key.
+- `--mock` is a deterministic offline example: replies look like `（mock 回复）...` in Chinese (`(mock reply)...` with `--lang en`), and `consolidate` always returns one fixed index line, one piece of content appended to `memory/notes.md`, and one journal sentence; it makes no network requests and needs no API key.
 - `--date YYYY-MM-DD` overrides "today", which is convenient for demos and tests (for example, which day's journal gets written).
 - After running the example in a public repository, if you want to keep the working tree clean, you can delete `bot_home/conversation.jsonl` and `bot_home/state.json`, and revert the changes to `bot_home/MEMORY.md`, `memory/notes.md`, and `journal/` (these files are real example memories; runtime files are already ignored by `.gitignore`).
 - On Windows, if the `python` command points to the Microsoft Store stub, use the actually installed `py -3` or the interpreter path instead.
@@ -131,7 +134,7 @@ Notes:
 
 ## Connect a real model (environment variables)
 
-The program reads only three environment variables and sends requests to an OpenAI-compatible `POST <base_url>/chat/completions`:
+For the model connection, the program reads only three environment variables and sends requests to an OpenAI-compatible `POST <base_url>/chat/completions` (the interface language is selected separately with `COMPANION_LANG` or `--lang`):
 
 | Environment variable | Default | Description |
 | --- | --- | --- |
@@ -170,7 +173,7 @@ python -m companion_memory
 Notes:
 
 - The program does not automatically read a `.env` file; export the variables through your shell or system environment. `.gitignore` already ignores `.env`, `.env.*`, `*.key`, and `*.pem`; do not commit keys to the repository.
-- If `OPENAI_API_KEY` is not set and `--mock` is not passed, a real call fails immediately with `未设置 OPENAI_API_KEY...`; it will not silently fall back to mock.
+- If `OPENAI_API_KEY` is not set and `--mock` is not passed, a real call fails immediately with `未设置 OPENAI_API_KEY...` (Chinese default) or `OPENAI_API_KEY is not set...` (with `--lang en`); it will not silently fall back to mock.
 - In real mode, the program sends the following to the model service: `SOUL.md`, `MEMORY.md`, memory files selected by keywords, and the last 20 messages; `consolidate` also sends the list of existing memory files; `proactive` sends `notes/wants.md` and the latest journal entries. Only write content you are willing to hand to the model provider.
 
 ---
@@ -197,6 +200,7 @@ companion-memory-kit/
 │   ├── llm.py                    OpenAI-compatible calls + mock stub + JSON parsing
 │   ├── chat.py                   one chat turn, prompt assembly, triggering consolidation
 │   ├── proactive.py              proactive greeting generation
+│   ├── i18n.py                   built-in zh/en interface strings and prompts
 │   └── server.py                 local web chat (http.server + single-page HTML)
 └── tests/                        unittest, fully offline
     ├── support.py
@@ -257,6 +261,7 @@ companion-memory-kit/
 | `llm.py` | Reads `OPENAI_*` environment variables; calls the OpenAI-compatible API with `urllib.request`; deterministic `--mock` stubs (chat / consolidate / proactive); fault-tolerant parsing in `parse_json_object` |
 | `chat.py` | Assembles the system prompt and messages; `run_turn` records the conversation, updates the counter, and triggers consolidation; `consolidate` / `consolidate_and_reset` |
 | `proactive.py` | Assembles the proactive greeting prompt (persona + memory + wants + journal + date) and generates one greeting |
+| `i18n.py` | Language resolution (`--lang` > `COMPANION_LANG` > `zh`) and built-in Chinese/English user-facing strings and prompts |
 | `server.py` | `GET /` single-page UI, `GET /api/state`, `POST /chat`, `POST /consolidate`; listens only on `127.0.0.1` by default |
 | `__main__.py` | argparse subcommands and options |
 
@@ -306,7 +311,7 @@ This is a skeleton and teaching reference, not a product ready to ship:
 - No packaging configuration (`pyproject.toml` / `pip install`); run it from the repository root with `python -m companion_memory`.
 - Real API compatibility covers only the basic Chat Completions fields (`model` / `messages` / `temperature`); there are no end-to-end network tests against each provider, and all tests are based on mocks and stubbed `urllib`.
 - The offline tests have been run on Windows with Python 3.12.8; the code is written for the Python 3.10+ standard library. On Windows without symlink permission, the symlink-rejection test is skipped automatically.
-- The CLI prompts, web UI, and error messages are currently in Chinese only; there is no localisation layer yet.
+- The CLI prompts, web UI, prompts, and error messages support `zh` (default) and `en` via `COMPANION_LANG` / `--lang`; other languages are not supported.
 
 ---
 
