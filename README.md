@@ -97,9 +97,11 @@ python -m companion_memory --mock
 # 浏览器打开 http://127.0.0.1:8000
 ```
 
+想用英文界面和提示词，加 `--lang en` 或设置环境变量 `COMPANION_LANG=en`（默认 `zh`，中文界面不变）。
+
 网页里可以直接聊天，右侧「记忆」侧栏会显示 `MEMORY.md`、`memory/` 主题文件、`notes/wants.md` 和最近日记；每轮对话后侧栏会刷新。默认每 6 轮自动整理一次记忆，也可以点「立即整理」。服务端只有四个接口：`GET /`（单页 HTML）、`GET /api/state`（记忆与最近消息）、`POST /chat`、`POST /consolidate`。
 
-![本地网页聊天（mock 模式；界面目前为中文）](docs/screenshot.png)
+![本地网页聊天（mock 模式；界面默认为中文，可用 --lang en 切英文）](docs/screenshot.png)
 
 其他命令行用法：
 
@@ -121,8 +123,9 @@ python -m companion_memory proactive --mock --date 2026-01-02
 说明：
 
 - 默认读取当前目录下的 `bot_home/`；可用 `--home 路径` 或环境变量 `COMPANION_HOME` 指定。
+- 界面语言默认为中文（`zh`）；加 `--lang en` 或设置环境变量 `COMPANION_LANG=en` 可切换英文界面与提示词。
 - 默认监听 `127.0.0.1:8000`；`--port`、`--host` 可改（不建议暴露到公网，见「安全与隐私」）。
-- `--mock` 是确定性的离线示例：回复形如 `（mock 回复）...`，`consolidate` 会固定返回一条索引行、一条追加到 `memory/notes.md` 的内容和一句日记；不发起任何网络请求，不需要 API key。
+- `--mock` 是确定性的离线示例：回复形如 `（mock 回复）...`（英文界面下为 `(mock reply)...`），`consolidate` 会固定返回一条索引行、一条追加到 `memory/notes.md` 的内容和一句日记；不发起任何网络请求，不需要 API key。
 - `--date YYYY-MM-DD` 可覆盖「今天」，方便演示和测试（例如写哪一天的日记）。
 - 在公开仓库里跑完示例后，如果想保持工作区干净，可以删掉 `bot_home/conversation.jsonl`、`bot_home/state.json`，并还原 `bot_home/MEMORY.md`、`memory/notes.md`、`journal/` 的改动（这些文件是真实的示例记忆；运行时文件已被 `.gitignore` 忽略）。
 - Windows 上如果 `python` 命令指向 Microsoft Store 占位程序，请改用实际安装的 `py -3` 或解释器路径。
@@ -131,7 +134,7 @@ python -m companion_memory proactive --mock --date 2026-01-02
 
 ## 接真实模型（环境变量）
 
-程序只读取三个环境变量，请求的是 OpenAI 兼容的 `POST <base_url>/chat/completions`：
+连接模型时只读取三个环境变量，请求的是 OpenAI 兼容的 `POST <base_url>/chat/completions`（界面语言单独用 `COMPANION_LANG` 或 `--lang` 选择）：
 
 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -170,7 +173,7 @@ python -m companion_memory
 注意：
 
 - 程序不会自动读取 `.env` 文件；请通过 shell 或系统环境变量导出。`.gitignore` 已忽略 `.env`、`.env.*`、`*.key`、`*.pem`，不要把 key 提交进仓库。
-- 没有设置 `OPENAI_API_KEY` 且没有加 `--mock` 时，真实调用会直接报错 `未设置 OPENAI_API_KEY...`，不会静默改用 mock。
+- 没有设置 `OPENAI_API_KEY` 且没有加 `--mock` 时，真实调用会直接报错 `未设置 OPENAI_API_KEY...`（英文界面下为 `OPENAI_API_KEY is not set...`），不会静默改用 mock。
 - 真实模式下会向模型服务发送：`SOUL.md`、`MEMORY.md`、关键词选中的 memory 文件、最近 20 条消息；`consolidate` 还会发送现有记忆文件列表；`proactive` 会发送 `notes/wants.md` 和最近日记。请只写入你愿意交给模型服务商的内容。
 
 ---
@@ -197,6 +200,7 @@ companion-memory-kit/
 │   ├── llm.py                    OpenAI 兼容调用 + mock stub + JSON 解析
 │   ├── chat.py                   一轮对话、提示词组装、触发整理
 │   ├── proactive.py              主动问候生成
+│   ├── i18n.py                   界面语言解析与中英文文案/提示词
 │   └── server.py                 本地网页聊天（http.server + 单页 HTML）
 └── tests/                        unittest，全离线
     ├── support.py
@@ -257,6 +261,7 @@ companion-memory-kit/
 | `llm.py` | 读取 `OPENAI_*` 环境变量；用 `urllib.request` 调 OpenAI 兼容接口；`--mock` 确定性 stub（chat / consolidate / proactive）；`parse_json_object` 容错解析 |
 | `chat.py` | 组装 system prompt 与消息；`run_turn` 记录对话、计数、触发整理；`consolidate` / `consolidate_and_reset` |
 | `proactive.py` | 组装主动问候提示词（人格 + 记忆 + 想要 + 日记 + 日期），生成一句问候 |
+| `i18n.py` | 语言解析（`--lang` > `COMPANION_LANG` > `zh`）与内置中英文界面文案、提示词 |
 | `server.py` | `GET /` 单页 UI、`GET /api/state`、`POST /chat`、`POST /consolidate`；默认只监听 `127.0.0.1` |
 | `__main__.py` | argparse 子命令与参数 |
 
@@ -306,7 +311,7 @@ schtasks /Create /TN "CompanionProactive" /SC DAILY /ST 09:00 /TR "python -m com
 - 没有打包配置（`pyproject.toml` / `pip install`），请在仓库根目录以 `python -m companion_memory` 运行。
 - 真实 API 兼容性只覆盖基础 Chat Completions 字段（`model` / `messages` / `temperature`）；没有对各家服务做端到端联网测试，测试全部基于 mock 和打桩的 `urllib`。
 - 已在 Windows 上用 Python 3.12.8 跑通离线测试；代码按 Python 3.10+ 标准库编写。Windows 无符号链接权限时，符号链接拒绝测试会自动跳过。
-- 命令行提示、网页 UI 和错误信息目前只有中文；还没有做界面本地化。
+- 命令行提示、网页 UI、提示词和错误信息支持中文（默认）与英文（`--lang en` / `COMPANION_LANG=en`）；暂不支持其他语言。
 
 ---
 

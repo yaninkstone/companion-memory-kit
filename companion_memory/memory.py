@@ -23,6 +23,8 @@ from datetime import date, datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any, Iterable
 
+from . import i18n
+
 SOUL_FILE = "SOUL.md"
 MEMORY_INDEX = "MEMORY.md"
 TOPIC_DIR = "memory"
@@ -79,9 +81,9 @@ class BotHome:
     def read_wants(self) -> str:
         return self._read(self.root / WANTS_FILE)
 
-    def read_rel(self, rel_path: str) -> str:
+    def read_rel(self, rel_path: str, *, lang: str | None = None) -> str:
         """Read any file inside the bot home (for display and topic lookup)."""
-        target = _resolve_read_path(self.root, rel_path)
+        target = _resolve_read_path(self.root, rel_path, lang=lang)
         return self._read(target)
 
     def list_topic_paths(self) -> list[str]:
@@ -94,8 +96,8 @@ class BotHome:
                 paths.append(f"{TOPIC_DIR}/{entry.name}")
         return paths
 
-    def read_topic(self, rel_path: str) -> str:
-        return self.read_rel(rel_path)
+    def read_topic(self, rel_path: str, *, lang: str | None = None) -> str:
+        return self.read_rel(rel_path, lang=lang)
 
     def journal_path(self, day: date | str | datetime | None = None) -> Path:
         day_obj = coerce_day(day)
@@ -194,7 +196,14 @@ class BotHome:
         self.save_state(state)
 
     # -- whitelisted writes ------------------------------------------------
-    def write_file(self, rel_path: str, content: str, *, mode: str = "replace") -> Path:
+    def write_file(
+        self,
+        rel_path: str,
+        content: str,
+        *,
+        mode: str = "replace",
+        lang: str | None = None,
+    ) -> Path:
         """Write a file only if its path is in the memory whitelist.
 
         ``mode`` is ``"replace"`` or ``"append"``. SOUL.md and anything outside
@@ -204,7 +213,7 @@ class BotHome:
             raise TypeError("content must be a string")
         if mode not in ("replace", "append"):
             raise ValueError("mode must be 'replace' or 'append'")
-        path = validate_write_path(self.root, rel_path)
+        path = validate_write_path(self.root, rel_path, lang=lang)
         path.parent.mkdir(parents=True, exist_ok=True)
         normalized = _normalize_newlines(content)
         if mode == "replace":
@@ -229,13 +238,16 @@ class BotHome:
             _write_text(path, existing + addition)
         return path
 
-    def append_memory_index(self, lines: Iterable[str]) -> list[str]:
+    def append_memory_index(
+        self, lines: Iterable[str], *, lang: str | None = None
+    ) -> list[str]:
         """Append new one-line facts to MEMORY.md, skipping exact duplicates."""
+        lang = i18n.resolve_lang(lang)
         existing = self.read_memory_index()
         existing_lines = {line.rstrip() for line in existing.splitlines()}
         added: list[str] = []
         for raw in lines:
-            line = _normalize_index_line(raw)
+            line = _normalize_index_line(raw, lang=lang)
             if line not in existing_lines:
                 existing_lines.add(line)
                 added.append(line)
@@ -340,24 +352,31 @@ def _is_valid_journal_name(name: str) -> bool:
     return True
 
 
-def _classify_parts(parts: tuple[str, ...], *, allow_memory_index: bool) -> str:
+def _classify_parts(
+    parts: tuple[str, ...], *, allow_memory_index: bool, lang: str
+) -> str:
     if parts == (MEMORY_INDEX,):
         if not allow_memory_index:
-            raise PathNotAllowed(
-                "consolidate 的 files 不能直接写 MEMORY.md；请使用 memory_index_lines"
-            )
+            raise PathNotAllowed(i18n.t(lang, "memory_files_memory_index"))
         return "index"
     if len(parts) == 2 and parts[0] in ALLOWED_DIRS:
         name = parts[1]
         if not _is_safe_name(name):
-            raise PathNotAllowed(f"文件名不合法: {name!r}")
+            raise PathNotAllowed(i18n.t(lang, "memory_bad_filename", name=name))
         if parts[0] == JOURNAL_DIR and not _is_valid_journal_name(name):
             raise PathNotAllowed(
-                f"journal 文件名必须是合法的 YYYY-MM-DD.md: {name!r}"
+                i18n.t(lang, "memory_bad_journal_filename", name=name)
             )
         return parts[0]
-    allowed = "MEMORY.md、memory/*.md、notes/*.md、journal/YYYY-MM-DD.md"
-    raise PathNotAllowed(f"路径不在可写白名单内: {'/'.join(parts)!r}（只允许 {allowed}）")
+    allowed = i18n.t(lang, "memory_allowed_paths")
+    raise PathNotAllowed(
+        i18n.t(
+            lang,
+            "memory_path_not_allowed",
+            path="/".join(parts),
+            allowed=allowed,
+        )
+    )
 
 
 def validate_write_path(
@@ -365,6 +384,7 @@ def validate_write_path(
     rel_path: str,
     *,
     allow_memory_index: bool = True,
+    lang: str | None = None,
 ) -> Path:
     """Validate a whitelisted write path and return its resolved absolute path.
 
@@ -373,68 +393,84 @@ def validate_write_path(
     journal/YYYY-MM-DD.md. SOUL.md and conversation/journal outside whitelist
     are never writable through this function.
     """
+    lang = i18n.resolve_lang(lang)
     if isinstance(root, BotHome):
         root_path = root.root
     else:
         root_path = Path(root)
     if not isinstance(rel_path, str) or not rel_path.strip():
-        raise PathNotAllowed("写入路径必须是非空字符串")
+        raise PathNotAllowed(i18n.t(lang, "memory_write_path_nonempty"))
     raw = rel_path.strip()
     if "\\" in raw or "\x00" in raw:
-        raise PathNotAllowed("写入路径只能使用 / 分隔，且不能包含空字节")
+        raise PathNotAllowed(i18n.t(lang, "memory_write_path_slash"))
     raw_parts = raw.split("/")
     if any(part in ("", ".", "..") for part in raw_parts):
-        raise PathNotAllowed("写入路径不能包含空段、. 或 ..")
+        raise PathNotAllowed(i18n.t(lang, "memory_write_path_segments"))
     pure = PurePosixPath(raw)
     if pure.is_absolute():
-        raise PathNotAllowed("不允许绝对路径")
+        raise PathNotAllowed(i18n.t(lang, "memory_write_path_absolute"))
     parts = tuple(pure.parts)
-    _classify_parts(parts, allow_memory_index=allow_memory_index)
+    _classify_parts(
+        parts, allow_memory_index=allow_memory_index, lang=lang
+    )
     root_resolved = root_path.resolve()
     candidate = root_resolved.joinpath(*parts)
     resolved = candidate.resolve()
     try:
         rel_resolved = resolved.relative_to(root_resolved)
     except ValueError as exc:
-        raise PathNotAllowed("路径解析后不在 bot_home 目录内") from exc
+        raise PathNotAllowed(
+            i18n.t(lang, "memory_write_path_outside")
+        ) from exc
     if tuple(rel_resolved.parts) != parts:
-        raise PathNotAllowed("可写路径不允许经过符号链接")
+        raise PathNotAllowed(i18n.t(lang, "memory_write_path_symlink"))
     return resolved
 
 
-def _resolve_read_path(root: Path, rel_path: str) -> Path:
+def _resolve_read_path(
+    root: Path, rel_path: str, *, lang: str | None = None
+) -> Path:
+    lang = i18n.resolve_lang(lang)
     if not isinstance(rel_path, str) or not rel_path.strip():
         return root.resolve()
     raw = rel_path.strip().replace("\\", "/")
     parts = raw.split("/")
     if any(part in ("", ".", "..") for part in parts):
-        raise ValueError(f"不安全的读取路径: {rel_path!r}")
+        raise ValueError(
+            i18n.t(lang, "memory_read_path_unsafe", path=rel_path)
+        )
     pure = PurePosixPath(raw)
     if pure.is_absolute():
-        raise ValueError(f"不允许绝对路径: {rel_path!r}")
+        raise ValueError(
+            i18n.t(lang, "memory_read_path_absolute", path=rel_path)
+        )
     root_resolved = root.resolve()
     target = root_resolved.joinpath(*parts).resolve()
     if target != root_resolved and root_resolved not in target.parents:
-        raise ValueError(f"读取路径不在 bot_home 内: {rel_path!r}")
+        raise ValueError(
+            i18n.t(lang, "memory_read_path_outside", path=rel_path)
+        )
     return target
 
 
-def _normalize_index_line(raw: Any) -> str:
+def _normalize_index_line(raw: Any, *, lang: str) -> str:
     if not isinstance(raw, str):
-        raise ConsolidationError("memory_index_lines 的每一项都必须是字符串")
+        raise ConsolidationError(
+            i18n.t(lang, "memory_index_item_not_string")
+        )
     text = _normalize_newlines(raw).strip()
     if "\n" in text:
-        raise ConsolidationError("memory_index_lines 每一项必须是单行文本")
+        raise ConsolidationError(i18n.t(lang, "memory_index_single_line"))
     if not text:
-        raise ConsolidationError("memory_index_lines 不能包含空行")
+        raise ConsolidationError(i18n.t(lang, "memory_index_empty_line"))
     if text[0] in ("-", "*"):
         text = text[1:].strip()
     if not text:
-        raise ConsolidationError("memory_index_lines 不能只有列表符号")
+        raise ConsolidationError(i18n.t(lang, "memory_index_bullet_only"))
     line = f"- {text}"
     if len(line) > MAX_LINE_LENGTH:
         raise ConsolidationError(
-            f"memory_index_lines 每行不能超过 {MAX_LINE_LENGTH} 个字符"
+            i18n.t(lang, "memory_index_too_long", max=MAX_LINE_LENGTH)
         )
     return line
 
@@ -470,7 +506,10 @@ _ALLOWED_FILE_KEYS = {"path", "content", "mode"}
 
 
 def validate_consolidation(
-    root: str | os.PathLike[str] | BotHome, data: Any
+    root: str | os.PathLike[str] | BotHome,
+    data: Any,
+    *,
+    lang: str | None = None,
 ) -> Consolidation:
     """Validate the JSON object returned by a consolidate LLM call.
 
@@ -484,29 +523,33 @@ def validate_consolidation(
 
     Validation runs completely before any file is written.
     """
+    lang = i18n.resolve_lang(lang)
     root_path = root.root if isinstance(root, BotHome) else Path(root)
     if not isinstance(data, dict):
-        raise ConsolidationError("consolidate 结果必须是一个 JSON 对象")
+        raise ConsolidationError(i18n.t(lang, "memory_result_not_object"))
     unknown = set(data) - _ALLOWED_TOP_LEVEL_KEYS
     if unknown:
         raise ConsolidationError(
-            "consolidate 结果包含不支持的字段: "
-            + ", ".join(sorted(str(key) for key in unknown))
+            i18n.t(
+                lang,
+                "memory_unknown_fields",
+                fields=", ".join(sorted(str(key) for key in unknown)),
+            )
         )
 
     raw_lines = data.get("memory_index_lines", [])
     if raw_lines is None:
         raw_lines = []
     if not isinstance(raw_lines, list):
-        raise ConsolidationError("memory_index_lines 必须是数组")
+        raise ConsolidationError(i18n.t(lang, "memory_index_not_list"))
     if len(raw_lines) > MAX_INDEX_LINES:
         raise ConsolidationError(
-            f"memory_index_lines 一次最多 {MAX_INDEX_LINES} 行"
+            i18n.t(lang, "memory_index_too_many", max=MAX_INDEX_LINES)
         )
     index_lines: list[str] = []
     seen: set[str] = set()
     for raw in raw_lines:
-        line = _normalize_index_line(raw)
+        line = _normalize_index_line(raw, lang=lang)
         if line not in seen:
             seen.add(line)
             index_lines.append(line)
@@ -515,62 +558,104 @@ def validate_consolidation(
     if raw_files is None:
         raw_files = []
     if not isinstance(raw_files, list):
-        raise ConsolidationError("files 必须是数组")
+        raise ConsolidationError(i18n.t(lang, "memory_files_not_list"))
     if len(raw_files) > MAX_FILES_PER_CONSOLIDATION:
         raise ConsolidationError(
-            f"files 一次最多 {MAX_FILES_PER_CONSOLIDATION} 项"
+            i18n.t(
+                lang,
+                "memory_files_too_many",
+                max=MAX_FILES_PER_CONSOLIDATION,
+            )
         )
     files: list[FileWrite] = []
     for index, item in enumerate(raw_files):
         if not isinstance(item, dict):
-            raise ConsolidationError(f"files[{index}] 必须是对象")
+            raise ConsolidationError(
+                i18n.t(lang, "memory_file_item_not_object", index=index)
+            )
         unknown_item = set(item) - _ALLOWED_FILE_KEYS
         if unknown_item:
             raise ConsolidationError(
-                f"files[{index}] 包含不支持的字段: "
-                + ", ".join(sorted(str(key) for key in unknown_item))
+                i18n.t(
+                    lang,
+                    "memory_file_unknown_fields",
+                    index=index,
+                    fields=", ".join(
+                        sorted(str(key) for key in unknown_item)
+                    ),
+                )
             )
         if "path" not in item or "content" not in item:
             raise ConsolidationError(
-                f"files[{index}] 必须同时包含 path 和 content"
+                i18n.t(
+                    lang, "memory_file_missing_path_content", index=index
+                )
             )
         raw_path = item["path"]
         if not isinstance(raw_path, str):
-            raise ConsolidationError(f"files[{index}].path 必须是字符串")
+            raise ConsolidationError(
+                i18n.t(lang, "memory_file_path_not_string", index=index)
+            )
         try:
-            validate_write_path(root_path, raw_path, allow_memory_index=False)
+            validate_write_path(
+                root_path, raw_path, allow_memory_index=False, lang=lang
+            )
         except PathNotAllowed as exc:
-            raise ConsolidationError(f"files[{index}].path 不合法: {exc}") from exc
+            raise ConsolidationError(
+                i18n.t(
+                    lang,
+                    "memory_file_path_invalid",
+                    index=index,
+                    error=exc,
+                )
+            ) from exc
         normalized_path = "/".join(PurePosixPath(raw_path.strip()).parts)
         mode = item.get("mode", "append")
         if mode not in ("append", "replace"):
             raise ConsolidationError(
-                f"files[{index}].mode 只能是 append 或 replace"
+                i18n.t(lang, "memory_file_bad_mode", index=index)
             )
         content = item["content"]
         if not isinstance(content, str):
-            raise ConsolidationError(f"files[{index}].content 必须是字符串")
+            raise ConsolidationError(
+                i18n.t(lang, "memory_file_content_not_string", index=index)
+            )
         content = _normalize_newlines(content)
         if "\x00" in content:
-            raise ConsolidationError(f"files[{index}].content 不能包含空字节")
+            raise ConsolidationError(
+                i18n.t(lang, "memory_file_content_nul", index=index)
+            )
         if not content.strip():
-            raise ConsolidationError(f"files[{index}].content 不能为空")
+            raise ConsolidationError(
+                i18n.t(lang, "memory_file_content_empty", index=index)
+            )
         if len(content) > MAX_FILE_CHARS:
             raise ConsolidationError(
-                f"files[{index}].content 不能超过 {MAX_FILE_CHARS} 个字符"
+                i18n.t(
+                    lang,
+                    "memory_file_content_too_long",
+                    index=index,
+                    max=MAX_FILE_CHARS,
+                )
             )
         files.append(FileWrite(path=normalized_path, content=content, mode=mode))
 
     journal = data.get("journal")
     if journal is not None:
         if not isinstance(journal, str):
-            raise ConsolidationError("journal 必须是字符串")
+            raise ConsolidationError(
+                i18n.t(lang, "memory_journal_not_string")
+            )
         text = _normalize_newlines(journal).strip()
         if "\n" in text:
-            raise ConsolidationError("journal 必须是一行文本")
+            raise ConsolidationError(
+                i18n.t(lang, "memory_journal_single_line")
+            )
         if len(text) > MAX_LINE_LENGTH:
             raise ConsolidationError(
-                f"journal 不能超过 {MAX_LINE_LENGTH} 个字符"
+                i18n.t(
+                    lang, "memory_journal_too_long", max=MAX_LINE_LENGTH
+                )
             )
         journal = text or None
 
@@ -580,7 +665,7 @@ def validate_consolidation(
         journal=journal,
     )
     if consolidation.is_empty():
-        raise ConsolidationError("consolidate 结果为空，没有任何可写入的内容")
+        raise ConsolidationError(i18n.t(lang, "memory_result_empty"))
     return consolidation
 
 
@@ -589,18 +674,25 @@ def apply_consolidation(
     data: Any,
     *,
     day: date | str | datetime | None = None,
+    lang: str | None = None,
 ) -> ApplyResult:
     """Validate ``data`` first, then write whitelisted files and journal."""
+    lang = i18n.resolve_lang(lang)
     store = root if isinstance(root, BotHome) else BotHome(root)
-    consolidation = validate_consolidation(store, data)
+    consolidation = validate_consolidation(store, data, lang=lang)
     added = (
-        store.append_memory_index(consolidation.index_lines)
+        store.append_memory_index(consolidation.index_lines, lang=lang)
         if consolidation.index_lines
         else []
     )
     written: list[str] = []
     for file_write in consolidation.files:
-        store.write_file(file_write.path, file_write.content, mode=file_write.mode)
+        store.write_file(
+            file_write.path,
+            file_write.content,
+            mode=file_write.mode,
+            lang=lang,
+        )
         written.append(file_write.path)
     journal_file: str | None = None
     if consolidation.journal:
@@ -658,8 +750,11 @@ def select_memory_topics(
     return chosen
 
 
-def character_name(home: BotHome | str | os.PathLike[str]) -> str:
+def character_name(
+    home: BotHome | str | os.PathLike[str], *, lang: str | None = None
+) -> str:
     """Return the first Markdown H1 in SOUL.md, or a neutral fallback."""
+    lang = i18n.resolve_lang(lang)
     store = home if isinstance(home, BotHome) else BotHome(home)
     for line in store.read_soul().splitlines():
         stripped = line.strip()
@@ -667,4 +762,4 @@ def character_name(home: BotHome | str | os.PathLike[str]) -> str:
             name = stripped[2:].strip()
             if name:
                 return name
-    return "陪伴者"
+    return i18n.t(lang, "memory_character_fallback")

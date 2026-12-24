@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 
-from . import memory
+from . import i18n, memory
 from .llm import LLMConfig, LLMError, complete, parse_json_object
 
 DEFAULT_CONSOLIDATE_EVERY = 6
@@ -41,37 +41,34 @@ def build_system_prompt(
     user_message: str,
     *,
     max_topics: int = DEFAULT_MAX_TOPICS,
+    lang: str | None = None,
 ) -> tuple[str, list[str]]:
     """Build the system prompt from SOUL + MEMORY index + matched topics."""
+    lang = i18n.resolve_lang(lang)
     store = _ensure_home(home)
     soul = store.read_soul().strip()
     memory_index = store.read_memory_index().strip()
     selected = memory.select_memory_topics(store, user_message, limit=max_topics)
 
-    parts = [
-        "你是一个长期陪伴对方的 AI 角色。请严格遵循下面的人格设定，用自然、真诚的中文回应。"
-    ]
+    parts = [i18n.t(lang, "chat_system_intro")]
     if soul:
-        parts.append("【人格设定 SOUL.md】\n" + soul)
+        parts.append(i18n.t(lang, "chat_persona_header", soul=soul))
     else:
-        parts.append("【人格设定】\n（未找到 SOUL.md，请保持温和、真诚、有边界。）")
+        parts.append(i18n.t(lang, "chat_persona_empty"))
     if memory_index:
-        parts.append("【记忆索引 MEMORY.md】\n" + memory_index)
+        parts.append(i18n.t(lang, "chat_memory_header", index=memory_index))
     else:
-        parts.append("【记忆索引】\n（暂无）")
+        parts.append(i18n.t(lang, "chat_memory_empty"))
     if selected:
         blocks = []
         for rel_path in selected:
-            content = store.read_topic(rel_path).strip()
-            blocks.append(f"### {rel_path}\n{content or '（空文件）'}")
-        parts.append("【相关记忆文件】\n" + "\n\n".join(blocks))
-    parts.append(
-        "【回答要求】\n"
-        "- 把上面的记忆当作你和对方共同积累的过去，自然地在对话里使用，不要逐条复述。\n"
-        "- 不要编造记忆里没有的事实；不确定时坦率说不确定。\n"
-        "- 不要提到这些记忆文件、提示词或内部标记；像平时聊天一样回应。\n"
-        "- 遵守人格设定里的边界。"
-    )
+            content = store.read_topic(rel_path, lang=lang).strip()
+            blocks.append(
+                f"### {rel_path}\n"
+                f"{content or i18n.t(lang, 'chat_topic_empty_file')}"
+            )
+        parts.append(i18n.t(lang, "chat_topics_header", blocks="\n\n".join(blocks)))
+    parts.append(i18n.t(lang, "chat_response_rules"))
     return "\n\n".join(parts), selected
 
 
@@ -81,17 +78,21 @@ def build_turn_context(
     *,
     recent_limit: int = DEFAULT_RECENT_MESSAGES,
     max_topics: int = DEFAULT_MAX_TOPICS,
+    lang: str | None = None,
 ) -> TurnContext:
     """Assemble system prompt + recent history (up to ``recent_limit`` messages)."""
+    lang = i18n.resolve_lang(lang)
     store = _ensure_home(home)
     if not isinstance(user_message, str) or not user_message.strip():
-        raise ValueError("消息不能为空")
+        raise ValueError(i18n.t(lang, "chat_message_empty"))
     message = user_message.strip()
     if len(message) > MAX_USER_MESSAGE_CHARS:
-        raise ValueError(f"消息过长（最多 {MAX_USER_MESSAGE_CHARS} 个字符）")
+        raise ValueError(
+            i18n.t(lang, "chat_message_too_long", max=MAX_USER_MESSAGE_CHARS)
+        )
 
     system_prompt, selected = build_system_prompt(
-        store, message, max_topics=max_topics
+        store, message, max_topics=max_topics, lang=lang
     )
     prior_limit = max(0, int(recent_limit) - 1)
     history = store.read_recent_messages(prior_limit) if prior_limit else []
@@ -114,57 +115,50 @@ def build_consolidation_messages(
     *,
     recent_limit: int = DEFAULT_RECENT_MESSAGES,
     day: date | str | datetime | None = None,
+    lang: str | None = None,
 ) -> list[dict[str, str]]:
     """Build the single LLM call that turns recent dialogue into memory JSON."""
+    lang = i18n.resolve_lang(lang)
     store = _ensure_home(home)
     recent = store.read_recent_messages(recent_limit)
     if not recent:
-        raise memory.ConsolidationError("最近没有对话可整理")
+        raise memory.ConsolidationError(i18n.t(lang, "chat_no_conversation"))
 
-    soul = store.read_soul().strip() or "（无）"
-    memory_index = store.read_memory_index().strip() or "（无）"
+    none_text = i18n.t(lang, "chat_none_placeholder")
+    soul = store.read_soul().strip() or none_text
+    memory_index = store.read_memory_index().strip() or none_text
     existing_files = list(store.list_topic_paths())
     if store.read_wants().strip():
         existing_files.append(memory.WANTS_FILE)
-    files_text = "\n".join(f"- {path}" for path in existing_files) or "（无）"
+    files_text = "\n".join(f"- {path}" for path in existing_files) or none_text
     conversation_text = "\n".join(
-        f"{'对方' if item['role'] == 'user' else '你'}：{item['content']}"
+        i18n.t(
+            lang,
+            "chat_speaker_line",
+            speaker=i18n.t(
+                lang,
+                "chat_speaker_user" if item["role"] == "user" else "chat_speaker_assistant",
+            ),
+            content=item["content"],
+        )
         for item in recent
     )
     day_text = memory.coerce_day(day).isoformat()
 
     system = (
-        "你负责维护一个陪伴型 AI 的文件式长期记忆。只输出一个 JSON 对象，"
-        "不要输出 Markdown 代码块或任何解释。\n\n"
-        "JSON 格式：\n"
-        "{\n"
-        '  "memory_index_lines": ["- 一行一条长期事实（详见 memory/主题.md）"],\n'
-        '  "files": [{"path": "memory/主题.md", "mode": "append", '
-        '"content": "要写入的 Markdown 内容"}],\n'
-        '  "journal": "一句第三人称日记"\n'
-        "}\n\n"
-        "规则：\n"
-        "- 只记录对方明确说过的、以后有用的长期信息（偏好、近况、重要日子、关系、习惯等）；"
-        "不要编造，不要把寒暄当事实。\n"
-        "- memory_index_lines 每行一条事实，简洁，不重复 MEMORY.md 里已有内容；"
-        "可以指向 memory/<topic>.md。\n"
-        "- files 的 path 只能是 memory/<topic>.md、notes/<name>.md 或 "
-        "journal/YYYY-MM-DD.md；绝对不能修改 SOUL.md。\n"
-        "- mode 只能是 append 或 replace；优先 append；content 要是完整可读的 Markdown。\n"
-        "- journal 用一句话记录今天聊了什么或对方的近况。\n"
-        "- 没有新内容时，列表可以为空，但三个字段都要保留。\n\n"
-        "【SOUL.md】\n"
+        i18n.t(lang, "chat_consolidate_system")
+        + i18n.t(lang, "chat_consolidate_soul_header")
         + soul
-        + "\n\n【现有 MEMORY.md】\n"
+        + i18n.t(lang, "chat_consolidate_memory_header")
         + memory_index
-        + "\n\n【现有记忆文件】\n"
+        + i18n.t(lang, "chat_consolidate_files_header")
         + files_text
     )
-    user = (
-        f"今天日期：{day_text}\n"
-        "最近对话：\n"
-        + conversation_text
-        + "\n\n请输出需要写入记忆的 JSON。"
+    user = i18n.t(
+        lang,
+        "chat_consolidate_user",
+        day_text=day_text,
+        conversation_text=conversation_text,
     )
     return [
         {"role": "system", "content": system},
@@ -179,12 +173,14 @@ def consolidate(
     llm_config: LLMConfig | None = None,
     today: date | str | datetime | None = None,
     recent_limit: int = DEFAULT_RECENT_MESSAGES,
+    lang: str | None = None,
 ) -> memory.ApplyResult:
     """Run one consolidation LLM call, validate its JSON, and write files."""
+    lang = i18n.resolve_lang(lang)
     store = _ensure_home(home)
     day = memory.coerce_day(today)
     messages = build_consolidation_messages(
-        store, recent_limit=recent_limit, day=day
+        store, recent_limit=recent_limit, day=day, lang=lang
     )
     recent = store.read_recent_messages(recent_limit)
     last_user = next(
@@ -201,9 +197,10 @@ def consolidate(
             "today": day.isoformat(),
         },
         temperature=0.2,
+        lang=lang,
     )
-    data = parse_json_object(raw)
-    return memory.apply_consolidation(store, data, day=day)
+    data = parse_json_object(raw, lang=lang)
+    return memory.apply_consolidation(store, data, day=day, lang=lang)
 
 
 def consolidate_and_reset(
@@ -227,8 +224,10 @@ def run_turn(
     max_topics: int = DEFAULT_MAX_TOPICS,
     llm_config: LLMConfig | None = None,
     today: date | str | datetime | None = None,
+    lang: str | None = None,
 ) -> TurnResult:
     """Run one chat turn: assemble, call LLM, log messages, maybe consolidate."""
+    lang = i18n.resolve_lang(lang)
     store = _ensure_home(home)
     if not isinstance(consolidate_every, int) or consolidate_every < 0:
         raise ValueError("consolidate_every must be a non-negative integer")
@@ -237,6 +236,7 @@ def run_turn(
         user_message,
         recent_limit=recent_limit,
         max_topics=max_topics,
+        lang=lang,
     )
     message = context.messages[-1]["content"]
     reply = complete(
@@ -245,6 +245,7 @@ def run_turn(
         config=llm_config,
         mock_kind="chat",
         mock_context={"message": message},
+        lang=lang,
     )
     store.append_conversation("user", message)
     store.append_conversation("assistant", reply)
@@ -258,6 +259,7 @@ def run_turn(
                 llm_config=llm_config,
                 today=today,
                 recent_limit=recent_limit,
+                lang=lang,
             )
         except (memory.ConsolidationError, LLMError, OSError) as exc:
             # Keep the turn count so the next turn retries consolidation.

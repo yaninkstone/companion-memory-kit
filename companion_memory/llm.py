@@ -21,6 +21,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Mapping, Sequence
 
+from . import i18n
+
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
 DEFAULT_MODEL = "gpt-4o-mini"
 DEFAULT_TIMEOUT = 60.0
@@ -90,8 +92,10 @@ def complete(
     mock_context: Mapping[str, Any] | None = None,
     env: Mapping[str, str] | None = None,
     temperature: float = 0.8,
+    lang: str | None = None,
 ) -> str:
     """Call an OpenAI-compatible chat completions endpoint, or a mock stub."""
+    lang = i18n.resolve_lang(lang)
     if not messages:
         raise ValueError("messages must not be empty")
     normalized_messages = []
@@ -105,13 +109,11 @@ def complete(
         normalized_messages.append({"role": role, "content": content})
 
     if mock:
-        return mock_response(mock_kind, mock_context or {})
+        return mock_response(mock_kind, mock_context or {}, lang=lang)
 
     cfg = config or LLMConfig.from_env(env)
     if not cfg.api_key:
-        raise MissingAPIKeyError(
-            "未设置 OPENAI_API_KEY，无法调用真实模型；本地试用请加 --mock。"
-        )
+        raise MissingAPIKeyError(i18n.t(lang, "llm_missing_api_key"))
     url = chat_completions_url(cfg.base_url)
     body = build_chat_body(cfg.model, normalized_messages, temperature=temperature)
     payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
@@ -136,27 +138,32 @@ def complete(
         except Exception:  # pragma: no cover - best effort only
             detail = ""
         suffix = f": {detail}" if detail else ""
-        raise LLMError(f"LLM API 返回 HTTP {exc.code}{suffix}") from exc
+        raise LLMError(
+            i18n.t(lang, "llm_http_error", code=exc.code, suffix=suffix)
+        ) from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise LLMError(f"无法连接 LLM API: {exc}") from exc
+        raise LLMError(i18n.t(lang, "llm_connect_error", exc=exc)) from exc
 
     try:
         data = json.loads(raw)
         content = data["choices"][0]["message"]["content"]
     except (ValueError, KeyError, IndexError, TypeError) as exc:
-        raise LLMError("LLM API 响应不符合 OpenAI chat completions 格式") from exc
+        raise LLMError(i18n.t(lang, "llm_bad_response_format")) from exc
     if not isinstance(content, str) or not content.strip():
-        raise LLMError("LLM API 返回了空的回复内容")
+        raise LLMError(i18n.t(lang, "llm_empty_content"))
     return content.strip()
 
 
-def parse_json_object(text: str) -> dict[str, Any]:
+def parse_json_object(
+    text: str, *, lang: str | None = None
+) -> dict[str, Any]:
     """Extract a JSON object from model output (tolerates `` ```json `` fences)."""
+    lang = i18n.resolve_lang(lang)
     if not isinstance(text, str):
-        raise ResponseParseError("模型输出不是字符串")
+        raise ResponseParseError(i18n.t(lang, "llm_parse_not_string"))
     stripped = text.lstrip("\ufeff").strip()
     if not stripped:
-        raise ResponseParseError("模型输出为空，无法解析 JSON")
+        raise ResponseParseError(i18n.t(lang, "llm_parse_empty"))
 
     candidates: list[str] = []
     fenced = re.match(r"^```(?:json|JSON)?\s*(.*?)\s*```$", stripped, re.DOTALL)
@@ -183,41 +190,57 @@ def parse_json_object(text: str) -> dict[str, Any]:
             return value
 
     raise ResponseParseError(
-        "无法从模型输出中解析 JSON 对象：" + _snippet(stripped, 120)
+        i18n.t(
+            lang, "llm_parse_failed", snippet=_snippet(stripped, 120)
+        )
     )
 
 
-def mock_response(kind: str, context: Mapping[str, Any]) -> str:
+def mock_response(
+    kind: str, context: Mapping[str, Any], *, lang: str | None = None
+) -> str:
     """Deterministic offline stub used by ``--mock`` and unit tests."""
+    lang = i18n.resolve_lang(lang)
     if kind == "chat":
         snippet = _snippet(str(context.get("message") or ""), 60)
         if not snippet:
-            snippet = "今天过得怎么样？"
-        return f"（mock 回复）我听见了：{snippet} 我会把这件事记在心里，之后慢慢聊。"
+            snippet = i18n.t(lang, "mock_chat_fallback")
+        return i18n.t(lang, "mock_chat_reply", snippet=snippet)
     if kind == "consolidate":
         snippet = _snippet(str(context.get("last_user_message") or ""), 30)
         if not snippet:
-            snippet = "今天聊了聊近况"
+            snippet = i18n.t(lang, "mock_consolidate_snippet_fallback")
         payload = {
             "memory_index_lines": [
-                f"- 主人最近提到：{snippet}（详见 memory/notes.md）"
+                i18n.t(lang, "mock_consolidate_index", snippet=snippet)
             ],
             "files": [
                 {
                     "path": "memory/notes.md",
                     "mode": "append",
-                    "content": f"## 最近提到\n\n- {snippet}",
+                    "content": i18n.t(
+                        lang, "mock_consolidate_content", snippet=snippet
+                    ),
                 }
             ],
-            "journal": f"主人最近提到：{snippet}",
+            "journal": i18n.t(
+                lang, "mock_consolidate_journal", snippet=snippet
+            ),
         }
         return json.dumps(payload, ensure_ascii=False)
     if kind == "proactive":
         today = _snippet(str(context.get("today") or date.today().isoformat()), 20)
         memory_snippet = _snippet(str(context.get("memory_snippet") or ""), 30)
         if memory_snippet:
-            return f"今天是 {today}。想起你之前说过「{memory_snippet}」，最近还好吗？"
-        return f"今天是 {today}，忽然想起你，最近怎么样？"
+            return i18n.t(
+                lang,
+                "mock_proactive_with_memory",
+                today=today,
+                snippet=memory_snippet,
+            )
+        return i18n.t(
+            lang, "mock_proactive_without_memory", today=today
+        )
     raise ValueError(f"unknown mock kind: {kind!r}")
 
 
