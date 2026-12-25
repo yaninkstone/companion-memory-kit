@@ -94,6 +94,72 @@ class MemoryReadTests(unittest.TestCase):
         (home.root / "SOUL.md").write_text("# 阿砚\n\n正文\n", encoding="utf-8")
         self.assertEqual(memory.character_name(home), "阿砚")
 
+    def test_utf8_bom_files_are_read_without_bom(self) -> None:
+        home = make_home(self, copy_sample=False)
+        (home.root / "SOUL.md").write_text(
+            "\ufeff# 阿砚\n\n正文\n", encoding="utf-8"
+        )
+        (home.root / "MEMORY.md").write_text(
+            "\ufeff# 记忆索引\n\n- 事实\n", encoding="utf-8"
+        )
+        (home.root / "memory").mkdir(parents=True, exist_ok=True)
+        (home.root / "memory" / "notes.md").write_text(
+            "\ufeff# 主题\n\n- 细节\n", encoding="utf-8"
+        )
+        (home.root / "notes").mkdir(parents=True, exist_ok=True)
+        (home.root / "notes" / "wants.md").write_text(
+            "\ufeff# 想要\n\n- 看海\n", encoding="utf-8"
+        )
+        (home.root / "journal").mkdir(parents=True, exist_ok=True)
+        (home.root / "journal" / "2026-01-02.md").write_text(
+            "\ufeff# 2026-01-02\n\n- 日记\n", encoding="utf-8"
+        )
+        texts = [
+            home.read_soul(),
+            home.read_memory_index(),
+            home.read_topic("memory/notes.md"),
+            home.read_wants(),
+            home.read_journal("2026-01-02"),
+            home.recent_journal(2)[0][1],
+        ]
+        self.assertEqual(memory.character_name(home), "阿砚")
+        self.assertTrue(home.read_soul().startswith("# 阿砚"))
+        self.assertTrue(home.read_memory_index().startswith("# 记忆索引"))
+        self.assertTrue(home.read_topic("memory/notes.md").startswith("# 主题"))
+        self.assertTrue(home.read_wants().startswith("# 想要"))
+        self.assertTrue(home.read_journal("2026-01-02").startswith("# 2026-01-02"))
+        for text in texts:
+            self.assertNotIn("\ufeff", text)
+
+    def test_utf8_bom_state_and_conversation_are_parsed(self) -> None:
+        home = make_home(self, copy_sample=False)
+        home.state_path.write_text(
+            '\ufeff{"turns_since_consolidate": 2}', encoding="utf-8"
+        )
+        self.assertEqual(home.turns_since_consolidate(), 2)
+        home.conversation_path.write_text(
+            '\ufeff{"role": "user", "content": "first"}\n'
+            '\ufeff{"role": "assistant", "content": "second"}\n',
+            encoding="utf-8",
+        )
+        self.assertEqual(
+            home.read_recent_messages(),
+            [
+                {"role": "user", "content": "first"},
+                {"role": "assistant", "content": "second"},
+            ],
+        )
+
+    def test_writes_after_reading_bom_file_have_no_bom(self) -> None:
+        home = make_home(self, copy_sample=False)
+        (home.root / "MEMORY.md").write_bytes(
+            "\ufeff# 记忆索引\n\n- A\n".encode("utf-8")
+        )
+        self.assertEqual(home.append_memory_index(["A", "B"]), ["- B"])
+        raw = (home.root / "MEMORY.md").read_bytes()
+        self.assertFalse(raw.startswith(b"\xef\xbb\xbf"))
+        self.assertIn("- B", home.read_memory_index())
+
 
 class WhitelistWriteTests(unittest.TestCase):
     def test_write_file_allows_whitelisted_paths(self) -> None:

@@ -66,6 +66,34 @@ class ProactiveTests(unittest.TestCase):
         self.assertIn("2026-01-02", greeting)
         self.assertIn("最近怎么样", greeting)
 
+    def test_first_fact_skips_heading_after_bom(self) -> None:
+        self.assertEqual(
+            proactive._first_fact("\ufeff# 索引\n\n- 第一条事实\n"),
+            "第一条事实",
+        )
+
+    def test_bom_files_do_not_leak_into_prompt_or_mock_greeting(self) -> None:
+        home = make_home(self, copy_sample=False)
+        (home.root / "SOUL.md").write_text(
+            "\ufeff# 小满\n\n温和。\n", encoding="utf-8"
+        )
+        (home.root / "MEMORY.md").write_text(
+            "\ufeff# 记忆索引\n\n- 昨天去看了海\n", encoding="utf-8"
+        )
+        (home.root / "memory").mkdir(parents=True, exist_ok=True)
+        (home.root / "memory" / "notes.md").write_text(
+            "\ufeff# 团子\n\n- 橘猫\n", encoding="utf-8"
+        )
+        messages = proactive.build_proactive_messages(home, day=FIXED_DAY)
+        system = messages[0]["content"]
+        self.assertNotIn("\ufeff", system)
+        self.assertIn("# 记忆索引", system)
+        self.assertIn("# 小满", system)
+        greeting = proactive.generate_proactive(home, mock=True, today=FIXED_DAY)
+        self.assertNotIn("\ufeff", greeting)
+        self.assertIn("昨天去看了海", greeting)
+        self.assertNotIn("记忆索引", greeting)
+
     def test_patched_llm_output_is_normalized_to_one_line(self) -> None:
         home = make_home(self)
         with mock.patch(
