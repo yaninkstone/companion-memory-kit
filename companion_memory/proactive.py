@@ -22,7 +22,7 @@ def _ensure_home(value: memory.BotHome | str) -> memory.BotHome:
 
 def _first_fact(text: str) -> str:
     for line in text.splitlines():
-        stripped = line.strip()
+        stripped = line.strip().lstrip("\ufeff").strip()
         if not stripped or stripped.startswith(("#", ">", "<!--")):
             continue
         if stripped.startswith(("- ", "* ")):

@@ -147,7 +147,7 @@ class BotHome:
         messages: list[dict[str, str]] = []
         with self.conversation_path.open("r", encoding="utf-8", errors="replace") as handle:
             for line in handle:
-                line = line.strip()
+                line = line.strip().lstrip("\ufeff")
                 if not line:
                     continue
                 try:
@@ -166,7 +166,7 @@ class BotHome:
 
     def load_state(self) -> dict[str, Any]:
         try:
-            data = json.loads(self.state_path.read_text(encoding="utf-8"))
+            data = json.loads(self.state_path.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError):
             return {}
         return data if isinstance(data, dict) else {}
@@ -310,7 +310,7 @@ def _normalize_newlines(text: str) -> str:
 
 def _read_text(path: Path) -> str:
     try:
-        with path.open("r", encoding="utf-8", errors="replace") as handle:
+        with path.open("r", encoding="utf-8-sig", errors="replace") as handle:
             return handle.read().replace("\r\n", "\n").replace("\r", "\n")
     except FileNotFoundError:
         return ""
