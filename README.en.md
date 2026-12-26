@@ -10,6 +10,16 @@ A minimal reference implementation of a long-memory AI companion bot: give the b
 
 ---
 
+## Install as an agent skill
+
+```bash
+npx skills add yaninkstone/companion-memory-kit
+```
+
+Installs `skills/companion-memory-kit/` (`SKILL.md` + `references/` + `templates/`) as a standalone Markdown memory protocol skill; the Python implementation in this repository is optional.
+
+---
+
 ## What is this
 
 `companion-memory-kit` is not a product but a readable skeleton: it demonstrates the minimal loop of "file-based long-term memory"—each chat turn carries only a small amount of relevant memory, and after the conversation the model organizes it into structured memory updates, which the program validates and writes to `bot_home/`.

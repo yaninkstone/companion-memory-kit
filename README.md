@@ -10,6 +10,16 @@
 
 ---
 
+## 安装为 agent skill
+
+```bash
+npx skills add yaninkstone/companion-memory-kit
+```
+
+会把 `skills/companion-memory-kit/`（`SKILL.md` + `references/` + `templates/`）安装为一个独立的 Markdown 记忆协议；本仓库的 Python 实现是可选的。
+
+---
+
 ## 这是什么
 
 `companion-memory-kit` 不是一个产品，而是一个能读懂的骨架：它展示「文件式长期记忆」的最小闭环——每轮聊天只带少量相关记忆，聊完由模型整理成结构化的记忆更新，再由程序校验、写入 `bot_home/`。
