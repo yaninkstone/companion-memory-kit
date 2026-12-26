@@ -1,0 +1,13 @@
+{
+  "name": "companion-memory-kit",
+  "displayName": "Companion Memory Kit",
+  "version": "1.0.0",
+  "description": "Give an AI agent a durable, file-based long-term memory home for companion and long-term chat.",
+  "author": {
+    "name": "yaninkstone"
+  },
+  "homepage": "https://github.com/yaninkstone/companion-memory-kit",
+  "repository": "https://github.com/yaninkstone/companion-memory-kit",
+  "license": "MIT",
+  "keywords": ["memory", "companion", "agent-skills", "long-term-memory"]
+}

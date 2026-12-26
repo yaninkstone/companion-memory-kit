@@ -19,6 +19,21 @@ npx skills add yaninkstone/companion-memory-kit
 
 会把 `skills/companion-memory-kit/`（`SKILL.md` + `references/` + `templates/`）安装为一个独立的 Markdown 记忆协议；本仓库的 Python 实现是可选的。
 
+### 通过 Claude Code plugin marketplace 安装
+
+在终端里把本仓库添加为 marketplace，然后安装插件：
+
+```bash
+claude plugin marketplace add yaninkstone/companion-memory-kit
+claude plugin install companion-memory-kit@companion-memory-kit
+```
+
+也可以在 Claude Code 会话里一步安装：
+
+```
+/plugin install companion-memory-kit --marketplace yaninkstone/companion-memory-kit
+```
+
 ---
 
 ## 这是什么
