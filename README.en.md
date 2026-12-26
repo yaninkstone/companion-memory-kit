@@ -1,4 +1,5 @@
 # companion-memory-kit
+[![Tests](https://github.com/yaninkstone/companion-memory-kit/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/yaninkstone/companion-memory-kit/actions/workflows/tests.yml)
 English | [中文](README.md)
 
 A minimal reference implementation of a long-memory AI companion bot: give the bot a "home" and a few Markdown files to remember you, instead of stuffing the entire chat history into the context.
