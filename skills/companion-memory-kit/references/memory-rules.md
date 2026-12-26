@@ -22,7 +22,7 @@ One line per fact. Newest at the bottom. Dated `YYYY-MM-DD`. Short. Point to a t
 # Memory index
 
 - 2026-01-03 Name is Lin; prefers Chinese, calls the companion 阿澈 (details: memory/people.md)
-- 2026-01-05 Interview on 2026-01-14 at 10:00; nervous about the coding round (details: memory/work.md)
+- 2026-01-05 Interview on 2026-01-15 at 10:00; nervous about the coding round (details: memory/work.md)
 - 2026-01-06 Wants to learn to cook three dishes before February (details: notes/wants.md)
 ```
 
@@ -37,7 +37,7 @@ Use one file per topic: `work.md`, `people.md`, `health.md`, `plans.md`… Appen
 ```
 ## 2026-01-05 — interview
 
-- Thursday 2026-01-14, 10:00, video call.
+- Thursday 2026-01-15, 10:00, video call.
 - Worried about the coding round; prefers to practise algorithms in the mornings.
 ```
 
@@ -56,6 +56,11 @@ One short entry per day the user talks to you. Two or three lines at most:
 
 Free-form, updated when the user states something they want, plan or hope for.
 
+## Notes
+
+- Write memory files in the user's preferred language; the examples here mix English and Chinese.
+- If a relative date ("next Thursday") conflicts with an explicit calendar date, trust the explicit date (or ask once). Index lines are dated with the record date `YYYY-MM-DD`, not the event date.
+
 ## Consolidation checklist
 
 At the end of a session (or every ~6 user turns), run through this quickly:
@@ -63,9 +68,10 @@ At the end of a session (or every ~6 user turns), run through this quickly:
 1. **Scan** the conversation for facts, dates, preferences and promises that pass the "what counts" test.
 2. **Check** `MEMORY.md` first: is this already known? Then update rather than duplicate.
 3. **Write** index lines (dated) and topic details. Keep each item one or two lines.
-4. **Journal**: add today's entry — or append a line to it.
-5. **Never** touch `SOUL.md`. **Ask** before saving sensitive things.
-6. **Be honest**: if you are not sure something is true or wanted, leave it out.
+4. **Wants**: if the user states a goal or wish, update `notes/wants.md` and add a dated index line pointing to it.
+5. **Journal**: add today's entry — or append a line to it.
+6. **Never** touch `SOUL.md`. **Ask** before saving sensitive things.
+7. **Be honest**: if you are not sure something is true or wanted, leave it out.
 
 ## Forgetting
 
