@@ -321,7 +321,7 @@ schtasks /Create /TN "CompanionProactive" /SC DAILY /ST 09:00 /TR "python -m com
 - `proactive` 不常驻，也没有「是否已经问候过」的去重或频率限制，需要外部计划任务自行控制。
 - 没有打包配置（`pyproject.toml` / `pip install`），请在仓库根目录以 `python -m companion_memory` 运行。
 - 真实 API 兼容性只覆盖基础 Chat Completions 字段（`model` / `messages` / `temperature`）；没有对各家服务做端到端联网测试，测试全部基于 mock 和打桩的 `urllib`。
-- 已在 Windows 上用 Python 3.12.8 跑通离线测试；代码按 Python 3.10+ 标准库编写。Windows 无符号链接权限时，符号链接拒绝测试会自动跳过。
+- 离线测试在 CI（GitHub Actions，Ubuntu × Python 3.10–3.13）里跑，另在 Windows 上用 Python 3.12.8 跑通过；代码按 Python 3.10+ 标准库编写；Windows 无符号链接权限时符号链接拒绝测试会自动跳过。
 - 命令行提示、网页 UI、提示词和错误信息支持中文（默认）与英文（`--lang en` / `COMPANION_LANG=en`）；暂不支持其他语言。
 
 ---
