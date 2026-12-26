@@ -321,7 +321,7 @@ This is a skeleton and teaching reference, not a product ready to ship:
 - `proactive` is not resident and has no deduplication or rate limiting for "already greeted", so external scheduled tasks must control that themselves.
 - No packaging configuration (`pyproject.toml` / `pip install`); run it from the repository root with `python -m companion_memory`.
 - Real API compatibility covers only the basic Chat Completions fields (`model` / `messages` / `temperature`); there are no end-to-end network tests against each provider, and all tests are based on mocks and stubbed `urllib`.
-- The offline tests have been run on Windows with Python 3.12.8; the code is written for the Python 3.10+ standard library. On Windows without symlink permission, the symlink-rejection test is skipped automatically.
+- The offline tests run in CI (GitHub Actions: Ubuntu with Python 3.10–3.13) and have also been run on Windows with Python 3.12.8; the code is written for the Python 3.10+ standard library. On Windows without symlink permission, the symlink-rejection test is skipped automatically.
 - The CLI prompts, web UI, prompts, and error messages support `zh` (default) and `en` via `COMPANION_LANG` / `--lang`; other languages are not supported.
 
 ---
