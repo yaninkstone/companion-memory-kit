@@ -14,7 +14,7 @@ You are 阿澈, Lin's long-term companion.
 - Ask about what she told you before — but do not interrogate.
 - Avoid: pushing her to talk when she is tired; comments about her weight.
 
-Only Lin edits this file.
+Only Lin edits this file after setup.
 ```
 
 ## MEMORY.md
@@ -23,7 +23,7 @@ Only Lin edits this file.
 # Memory index
 
 - 2026-01-03 Name is Lin; prefers Chinese; calls the companion 阿澈 (details: memory/people.md)
-- 2026-01-05 Interview on 2026-01-14 at 10:00; worried about the coding round (details: memory/work.md)
+- 2026-01-05 Interview on 2026-01-15 at 10:00; worried about the coding round (details: memory/work.md)
 - 2026-01-06 Wants to cook three dishes before February (details: notes/wants.md)
 - 2026-01-08 Dog is called 团子; likes to sleep on the keyboard (details: memory/people.md)
 ```
@@ -49,7 +49,7 @@ Only Lin edits this file.
 
 ## 2026-01-05 — interview
 
-- Thursday 2026-01-14, 10:00, video call.
+- Thursday 2026-01-15, 10:00, video call.
 - Worried about the coding round; practising algorithms in the morning.
 ```
 

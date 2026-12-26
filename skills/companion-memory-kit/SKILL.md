@@ -22,17 +22,19 @@ Default home: `.companion-home/` in the user's workspace, or a folder the user p
 
 ```
 .companion-home/
-  SOUL.md               who the companion is: name, voice, boundaries. Only the human edits this.
+  SOUL.md               who the companion is: name, voice, boundaries. Only the human edits this after setup.
   MEMORY.md             index: one line per durable fact, pointing to a topic file
   memory/<topic>.md     details per topic (e.g. memory/work.md, memory/people.md)
   journal/YYYY-MM-DD.md one short entry per day the user talks
   notes/wants.md        optional: goals, plans, things the user said they want
 ```
 
+Facts about the user — their name, preferred language, what they call the companion — also go into memory (e.g. `memory/people.md` plus a line in `MEMORY.md`) during consolidation. `SOUL.md` holds the companion's persona, tone and boundaries; after setup, only the user edits it.
+
 ## Protocol
 
 ### 1. Start of a session
-1. If the home does not exist: create it, then ask the user 3–5 questions and write `SOUL.md` together (what to call them, what the companion is called, tone, topics to avoid). Never invent a persona for a real person.
+1. If the home does not exist: create it with starter files — copy `templates/MEMORY.md`, create the `memory/`, `journal/` and `notes/` folders, and copy `templates/SOUL.md` as the starting point — then ask the user 3–5 questions and write `SOUL.md` together (what to call them, what the companion is called, tone, topics to avoid). Never invent a persona for a real person.
 2. Read `SOUL.md` and `MEMORY.md`.
 3. Pick at most 3 files from `memory/` that match the current conversation and read them.
 4. Do not load the full journal or every memory file — only what this session needs.
@@ -52,7 +54,7 @@ Write down only what is worth knowing next time:
 5. Never fabricate a memory — if unsure, leave it out.
 
 ### 4. Proactive check-ins (optional)
-When asked to prepare a check-in (for example from a scheduled prompt), read `MEMORY.md` and the dated entries and write one short, natural message that refers to something real — an upcoming date, an unfinished plan. One message, no lists, no generic filler. If nothing deserves a message, say so and send nothing.
+When asked to prepare a check-in (for example from a scheduled prompt), read `MEMORY.md` and the dated entries and write one short, natural message that refers to something real — an upcoming date, an unfinished plan. One message, no lists, no generic filler. If nothing deserves a message, reply with the single word `SKIP` and send nothing.
 
 ## Runnable implementation (optional)
 
