@@ -19,6 +19,21 @@ npx skills add yaninkstone/companion-memory-kit
 
 Installs `skills/companion-memory-kit/` (`SKILL.md` + `references/` + `templates/`) as a standalone Markdown memory protocol skill; the Python implementation in this repository is optional.
 
+### Install via the Claude Code plugin marketplace
+
+From a terminal, add this repository as a marketplace and install the plugin:
+
+```bash
+claude plugin marketplace add yaninkstone/companion-memory-kit
+claude plugin install companion-memory-kit@companion-memory-kit
+```
+
+Or install it in one step inside a Claude Code session:
+
+```
+/plugin install companion-memory-kit --marketplace yaninkstone/companion-memory-kit
+```
+
 ---
 
 ## What is this

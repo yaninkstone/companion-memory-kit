@@ -1,0 +1,14 @@
+{
+  "name": "companion-memory-kit",
+  "description": "Marketplace for the Companion Memory Kit agent skill.",
+  "owner": {
+    "name": "yaninkstone"
+  },
+  "plugins": [
+    {
+      "name": "companion-memory-kit",
+      "source": "./",
+      "description": "Give an AI agent a durable, file-based long-term memory home for companion and long-term chat."
+    }
+  ]
+}
