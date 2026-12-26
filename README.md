@@ -1,4 +1,5 @@
 # companion-memory-kit
+[![Tests](https://github.com/yaninkstone/companion-memory-kit/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/yaninkstone/companion-memory-kit/actions/workflows/tests.yml)
 [English](README.en.md) | 中文
 
 长记忆 AI 陪伴 bot 的最小参考实现：给 bot 一个「家」，用几个 Markdown 文件记住你，而不是把全部聊天历史塞进上下文。
