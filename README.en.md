@@ -34,6 +34,16 @@ Or install it in one step inside a Claude Code session:
 /plugin install companion-memory-kit --marketplace yaninkstone/companion-memory-kit
 ```
 
+### Install via ClawHub
+
+[ClawHub](https://clawhub.ai/yaninkstone/companion-memory-kit) is the skill registry for OpenClaw; you can install this skill into your project directory with:
+
+```bash
+npx -y clawhub --workdir <your-project-dir> --dir skills install @yaninkstone/companion-memory-kit
+```
+
+The files land in `<your-project-dir>/skills/@yaninkstone/companion-memory-kit/`. The ClawHub copy is a protocol-only MIT-0 copy (the `license` field is removed, with `version` and `homepage` added, for the OpenClaw ecosystem); the GitHub repository itself remains MIT-licensed and includes the runnable Python reference implementation.
+
 ---
 
 ## What is this
