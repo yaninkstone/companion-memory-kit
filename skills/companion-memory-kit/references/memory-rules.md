@@ -29,6 +29,7 @@ One line per fact. Newest at the bottom. Dated `YYYY-MM-DD`. Short. Point to a t
 Rules:
 - Deduplicate: if a line is no longer true, edit it rather than adding a contradicting line.
 - Keep the index under ~60 lines. If it grows longer, merge old lines into topic files.
+- One memory line = one thing (a single fact, plan, or preference). Do not bundle several days or topics into one line; write a separate dated line for each.
 
 ### memory/<topic>.md — details
 
