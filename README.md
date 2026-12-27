@@ -34,6 +34,16 @@ claude plugin install companion-memory-kit@companion-memory-kit
 /plugin install companion-memory-kit --marketplace yaninkstone/companion-memory-kit
 ```
 
+### 通过 ClawHub 安装
+
+[ClawHub](https://clawhub.ai/yaninkstone/companion-memory-kit) 是 OpenClaw 的 skill 注册中心，可以在项目目录里安装这份技能：
+
+```bash
+npx -y clawhub --workdir <你的项目目录> --dir skills install @yaninkstone/companion-memory-kit
+```
+
+安装完成后文件在 `<你的项目目录>/skills/@yaninkstone/companion-memory-kit/`。ClawHub 上那份是纯协议的 MIT-0 副本（去掉了 `license` 字段，加了 `version` 和 `homepage`，面向 OpenClaw 生态）；GitHub 仓库本身仍是 MIT 许可，并且包含可运行的 Python 参考实现。
+
 ---
 
 ## 这是什么
