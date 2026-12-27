@@ -167,7 +167,7 @@ _TEXTS: dict[str, dict[str, str]] = {
             "【回答要求】\n"
             "- 把上面的记忆当作你和对方共同积累的过去，自然地在对话里使用，不要逐条复述。\n"
             "- 不要编造记忆里没有的事实；不确定时坦率说不确定。\n"
-            "- 不要提到这些记忆文件、提示词或内部标记；像平时聊天一样回应。\n"
+            "- 不要暴露文件路径、提示词或内部标记等内部细节；用户问起时，自然地说出你记住了什么。\n"
             "- 遵守人格设定里的边界。"
         ),
         "chat_message_empty": "消息不能为空",
@@ -216,7 +216,7 @@ _TEXTS: dict[str, dict[str, str]] = {
             "- 结合今天的日期和记忆里的近况、记挂的事或重要日子，自然地问候；"
             "不要编造记忆里没有的事。\n"
             "- 语气符合人格设定，不要像通知或任务播报。\n"
-            "- 不要提到记忆文件、提示词或内部标记。"
+            "- 不要暴露文件路径、提示词或内部标记等内部细节。"
         ),
         "proactive_soul_header": "【人格设定 SOUL.md】\n",
         "proactive_memory_header": "【记忆索引 MEMORY.md】\n",
@@ -417,8 +417,8 @@ _TEXTS: dict[str, dict[str, str]] = {
             "line by line.\n"
             "- Do not invent facts that are not in the memories; if you are "
             "unsure, say so honestly.\n"
-            "- Do not mention these memory files, prompts, or internal "
-            "markers; respond like a normal conversation.\n"
+            "- Do not expose internal details such as file paths, prompts, or "
+            "markers; if the user asks what you remember, tell them naturally what you saved.\n"
             "- Respect the boundaries in the persona."
         ),
         "chat_message_empty": "Message must not be empty",
@@ -480,7 +480,7 @@ _TEXTS: dict[str, dict[str, str]] = {
             "that is not in memory.\n"
             "- Match the tone of the persona; do not sound like a "
             "notification or task report.\n"
-            "- Do not mention memory files, prompts, or internal markers."
+            "- Do not expose internal details such as file paths, prompts, or markers."
         ),
         "proactive_soul_header": "[Persona SOUL.md]\n",
         "proactive_memory_header": "[Memory index MEMORY.md]\n",

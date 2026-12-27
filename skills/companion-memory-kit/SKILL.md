@@ -47,7 +47,7 @@ Facts about the user — their name, preferred language, what they call the comp
 ### 3. End of a session (or roughly every 6 user turns)
 Write down only what is worth knowing next time:
 1. **Memory index** (`MEMORY.md`): append one-line entries, newest last, deduplicated, dated, pointing to a topic file. Example:
-   `- 2026-01-05 Preparing for an interview on 2026-01-14 (details: memory/work.md)`
+   `- 2026-01-05 Preparing for an interview on 2026-01-15 (details: memory/work.md)`
 2. **Topic detail** (`memory/<topic>.md`): append the detail under a short heading; factual and concise.
 3. **Journal** (`journal/YYYY-MM-DD.md`): one or two lines about today's conversation — what happened, what the user seemed to feel.
 4. Never edit `SOUL.md` without the user's explicit request. Ask before storing anything sensitive (health, money, relationships); respect a refusal.
