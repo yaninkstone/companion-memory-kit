@@ -4,45 +4,23 @@ English | [中文](README.md)
 
 A minimal reference implementation of a long-memory AI companion bot: give the bot a "home" and a few Markdown files to remember you, instead of stuffing the entire chat history into the context.
 
-- Uses only the Python standard library (Python 3.10+), with zero third-party dependencies
-- Ships with a `--mock` mode, so you can get it running in under 2 minutes without an API key
+It is not a memory server or a production engine — it is a skeleton you can read in an afternoon:
+
+- Your memory is plain text you can read, edit and delete: `SOUL.md` (persona), `MEMORY.md` (index), `memory/*.md` (topic details), `journal/YYYY-MM-DD.md` (daily journal) and `notes/wants.md` (optional) live in `bot_home/` — no database, no telemetry.
+- The model proposes; the program writes: every N turns a `consolidate` call returns JSON, and the program validates it against a whitelist before touching files — `SOUL.md` is human-only, and `..`, absolute paths, symlinks and unknown fields are rejected.
+- Verifiable offline: Python 3.10+ standard library only, zero third-party dependencies, a `--mock` mode (no API key) that runs in 2 minutes, and 90 offline tests covering memory I/O, validation, consolidation and the local web server (1 skipped on Windows without symlink permission).
 - Compatible with OpenAI-style Chat Completions APIs (OpenAI, DeepSeek, and others all work)
 - All example personas and content are fictional
 
----
-
-## Install as an agent skill
+![Local web chat in mock mode (example data about 小满 and 阿澈 is fictional; English UI via --lang en)](docs/screenshot-en.png)
 
 ```bash
-npx skills add yaninkstone/companion-memory-kit
+python -m unittest
+python -m companion_memory --mock
+# Open http://127.0.0.1:8000 in your browser
 ```
 
-Installs `skills/companion-memory-kit/` (`SKILL.md` + `references/` + `templates/`) as a standalone Markdown memory protocol skill; the Python implementation in this repository is optional.
-
-### Install via the Claude Code plugin marketplace
-
-From a terminal, add this repository as a marketplace and install the plugin:
-
-```bash
-claude plugin marketplace add yaninkstone/companion-memory-kit
-claude plugin install companion-memory-kit@companion-memory-kit
-```
-
-Or install it in one step inside a Claude Code session:
-
-```
-/plugin install companion-memory-kit --marketplace yaninkstone/companion-memory-kit
-```
-
-### Install via ClawHub
-
-[ClawHub](https://clawhub.ai/yaninkstone/companion-memory-kit) is the skill registry for OpenClaw; you can install this skill into your project directory with:
-
-```bash
-npx -y clawhub --workdir <your-project-dir> --dir skills install @yaninkstone/companion-memory-kit
-```
-
-The files land in `<your-project-dir>/skills/@yaninkstone/companion-memory-kit/`. The ClawHub copy is a protocol-only MIT-0 copy (the `license` field is removed, with `version` and `homepage` added, for the OpenClaw ecosystem); the GitHub repository itself remains MIT-licensed and includes the runnable Python reference implementation.
+See "Run in 2 minutes" below for the full walkthrough; `skills/companion-memory-kit/` can also be installed on its own as an agent skill (see "Install as an agent skill").
 
 ---
 
@@ -137,8 +115,6 @@ To use the English interface and prompts, set `COMPANION_LANG=en` or pass `--lan
 
 You can chat directly on the web page; the "Memory" sidebar on the right shows `MEMORY.md`, `memory/` topic files, `notes/wants.md`, and the latest journal entries, and it refreshes after each chat turn. By default, memory is consolidated automatically every 6 turns, and you can also click "Consolidate now". The server has only four endpoints: `GET /` (single-page HTML), `GET /api/state` (memory and recent messages), `POST /chat`, and `POST /consolidate`.
 
-![Local web chat in mock mode (default UI text is Chinese; use --lang en for English)](docs/screenshot.png)
-
 Other command-line usage:
 
 ```bash
@@ -165,6 +141,41 @@ Notes:
 - `--date YYYY-MM-DD` overrides "today", which is convenient for demos and tests (for example, which day's journal gets written).
 - After running the example in a public repository, if you want to keep the working tree clean, you can delete `bot_home/conversation.jsonl` and `bot_home/state.json`, and revert the changes to `bot_home/MEMORY.md`, `memory/notes.md`, and `journal/` (these files are real example memories; runtime files are already ignored by `.gitignore`).
 - On Windows, if the `python` command points to the Microsoft Store stub, use the actually installed `py -3` or the interpreter path instead.
+
+---
+
+## Install as an agent skill
+
+```bash
+npx skills add yaninkstone/companion-memory-kit
+```
+
+Installs `skills/companion-memory-kit/` (`SKILL.md` + `references/` + `templates/`) as a standalone Markdown memory protocol skill; the Python implementation in this repository is optional.
+
+### Install via the Claude Code plugin marketplace
+
+From a terminal, add this repository as a marketplace and install the plugin:
+
+```bash
+claude plugin marketplace add yaninkstone/companion-memory-kit
+claude plugin install companion-memory-kit@companion-memory-kit
+```
+
+Or install it in one step inside a Claude Code session:
+
+```
+/plugin install companion-memory-kit --marketplace yaninkstone/companion-memory-kit
+```
+
+### Install via ClawHub
+
+[ClawHub](https://clawhub.ai/yaninkstone/companion-memory-kit) is the skill registry for OpenClaw; you can install this skill into your project directory with:
+
+```bash
+npx -y clawhub --workdir <your-project-dir> --dir skills install @yaninkstone/companion-memory-kit
+```
+
+The files land in `<your-project-dir>/skills/@yaninkstone/companion-memory-kit/`. The ClawHub copy is a protocol-only MIT-0 copy (the `license` field is removed, with `version` and `homepage` added, for the OpenClaw ecosystem); the GitHub repository itself remains MIT-licensed and includes the runnable Python reference implementation.
 
 ---
 
