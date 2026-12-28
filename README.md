@@ -4,45 +4,23 @@
 
 长记忆 AI 陪伴 bot 的最小参考实现：给 bot 一个「家」，用几个 Markdown 文件记住你，而不是把全部聊天历史塞进上下文。
 
-- 只用 Python 标准库（Python 3.10+），零第三方依赖
-- 自带 `--mock` 模式，不需要 API key 就能在 2 分钟内跑起来
+它不是一个记忆服务器，也不是产品级引擎，而是一份一下午能读完的骨架：
+
+- 记忆是你能读、能改、能删的纯文本：`SOUL.md`（人格）、`MEMORY.md`（索引）、`memory/*.md`（主题细节）、`journal/YYYY-MM-DD.md`（日记）、`notes/wants.md`（可选）都在 `bot_home/` 里，没有数据库、没有遥测。
+- 模型只提议，程序才落盘：每 N 轮一次 `consolidate`，模型输出 JSON，程序按白名单校验后才写文件——`SOUL.md` 永远只有人能改，`..`、绝对路径、符号链接、未知字段一律拒绝。
+- 离线可验：只用 Python 3.10+ 标准库、零第三方依赖，自带 `--mock` 离线模式（不用 API key），2 分钟就能跑起来；90 个离线测试覆盖读写、校验、整理与网页服务（Windows 无符号链接权限时 1 个跳过）。
 - 兼容 OpenAI 风格的 Chat Completions API（OpenAI、DeepSeek 等都可以）
 - 示例人物和内容均为虚构
 
----
-
-## 安装为 agent skill
+![本地网页聊天（mock 模式，示例「小满 / 阿澈」为虚构设定；界面默认为中文，可用 --lang en 切英文）](docs/screenshot.png)
 
 ```bash
-npx skills add yaninkstone/companion-memory-kit
+python -m unittest
+python -m companion_memory --mock
+# 浏览器打开 http://127.0.0.1:8000
 ```
 
-会把 `skills/companion-memory-kit/`（`SKILL.md` + `references/` + `templates/`）安装为一个独立的 Markdown 记忆协议；本仓库的 Python 实现是可选的。
-
-### 通过 Claude Code plugin marketplace 安装
-
-在终端里把本仓库添加为 marketplace，然后安装插件：
-
-```bash
-claude plugin marketplace add yaninkstone/companion-memory-kit
-claude plugin install companion-memory-kit@companion-memory-kit
-```
-
-也可以在 Claude Code 会话里一步安装：
-
-```
-/plugin install companion-memory-kit --marketplace yaninkstone/companion-memory-kit
-```
-
-### 通过 ClawHub 安装
-
-[ClawHub](https://clawhub.ai/yaninkstone/companion-memory-kit) 是 OpenClaw 的 skill 注册中心，可以在项目目录里安装这份技能：
-
-```bash
-npx -y clawhub --workdir <你的项目目录> --dir skills install @yaninkstone/companion-memory-kit
-```
-
-安装完成后文件在 `<你的项目目录>/skills/@yaninkstone/companion-memory-kit/`。ClawHub 上那份是纯协议的 MIT-0 副本（去掉了 `license` 字段，加了 `version` 和 `homepage`，面向 OpenClaw 生态）；GitHub 仓库本身仍是 MIT 许可，并且包含可运行的 Python 参考实现。
+两分钟跑完整个循环的说明见下文「2 分钟跑起来」；`skills/companion-memory-kit/` 也能单独装成 agent skill（见「安装为 agent skill」）。
 
 ---
 
@@ -137,8 +115,6 @@ python -m companion_memory --mock
 
 网页里可以直接聊天，右侧「记忆」侧栏会显示 `MEMORY.md`、`memory/` 主题文件、`notes/wants.md` 和最近日记；每轮对话后侧栏会刷新。默认每 6 轮自动整理一次记忆，也可以点「立即整理」。服务端只有四个接口：`GET /`（单页 HTML）、`GET /api/state`（记忆与最近消息）、`POST /chat`、`POST /consolidate`。
 
-![本地网页聊天（mock 模式；界面默认为中文，可用 --lang en 切英文）](docs/screenshot.png)
-
 其他命令行用法：
 
 ```bash
@@ -165,6 +141,41 @@ python -m companion_memory proactive --mock --date 2026-01-02
 - `--date YYYY-MM-DD` 可覆盖「今天」，方便演示和测试（例如写哪一天的日记）。
 - 在公开仓库里跑完示例后，如果想保持工作区干净，可以删掉 `bot_home/conversation.jsonl`、`bot_home/state.json`，并还原 `bot_home/MEMORY.md`、`memory/notes.md`、`journal/` 的改动（这些文件是真实的示例记忆；运行时文件已被 `.gitignore` 忽略）。
 - Windows 上如果 `python` 命令指向 Microsoft Store 占位程序，请改用实际安装的 `py -3` 或解释器路径。
+
+---
+
+## 安装为 agent skill
+
+```bash
+npx skills add yaninkstone/companion-memory-kit
+```
+
+会把 `skills/companion-memory-kit/`（`SKILL.md` + `references/` + `templates/`）安装为一个独立的 Markdown 记忆协议；本仓库的 Python 实现是可选的。
+
+### 通过 Claude Code plugin marketplace 安装
+
+在终端里把本仓库添加为 marketplace，然后安装插件：
+
+```bash
+claude plugin marketplace add yaninkstone/companion-memory-kit
+claude plugin install companion-memory-kit@companion-memory-kit
+```
+
+也可以在 Claude Code 会话里一步安装：
+
+```
+/plugin install companion-memory-kit --marketplace yaninkstone/companion-memory-kit
+```
+
+### 通过 ClawHub 安装
+
+[ClawHub](https://clawhub.ai/yaninkstone/companion-memory-kit) 是 OpenClaw 的 skill 注册中心，可以在项目目录里安装这份技能：
+
+```bash
+npx -y clawhub --workdir <你的项目目录> --dir skills install @yaninkstone/companion-memory-kit
+```
+
+安装完成后文件在 `<你的项目目录>/skills/@yaninkstone/companion-memory-kit/`。ClawHub 上那份是纯协议的 MIT-0 副本（去掉了 `license` 字段，加了 `version` 和 `homepage`，面向 OpenClaw 生态）；GitHub 仓库本身仍是 MIT 许可，并且包含可运行的 Python 参考实现。
 
 ---
 
