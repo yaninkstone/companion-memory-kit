@@ -42,7 +42,7 @@ Facts about the user — their name, preferred language, what they call the comp
 ### 2. During the conversation
 - Answer in the voice set by `SOUL.md` and use what you read.
 - When the user shares something durable — a fact, preference, date, promise or person — keep it as a memory candidate for the end-of-session consolidation. Do not interrupt the conversation for it; at the end of a session (or whenever the user asks), tell the user briefly what you saved and where.
-- If the user says to forget something, remove it from the memory files.
+- If the user says to forget something, search every file in the home (`MEMORY.md`, `memory/*.md`, `journal/*.md`, `notes/*.md`) and remove or rewrite the matching text in all of them before confirming. Never tell the user something is gone while a copy remains in the journal or notes.
 
 ### 3. End of a session (or roughly every 6 user turns)
 Write down only what is worth knowing next time:
