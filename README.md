@@ -325,6 +325,7 @@ schtasks /Create /TN "CompanionProactive" /SC DAILY /ST 09:00 /TR "python -m com
 
 - **本地优先**：记忆是 `bot_home/` 下的纯文本 Markdown，你可以直接查看、备份、修改或删除；没有数据库、没有云同步、没有遥测。
 - **白名单写入**：`consolidate` 只能写 `MEMORY.md`（追加索引行）、`memory/*.md`、`notes/*.md`、`journal/YYYY-MM-DD.md`。**没有任何写入路径可以修改 `SOUL.md`**，人格只由人手动编辑。路径校验会拒绝 `..`、绝对路径、反斜杠、符号链接和非法文件名；先完整校验再写入，校验失败不会落盘。
+- **忘记请求**：用户说「忘掉 X」时，协议要求先清 `MEMORY.md`、`memory/*.md`、`journal/*.md`、`notes/*.md` 所有文件里的相关内容，再向用户确认已经删掉。
 - **聊天记录不含默认密钥**：API key 只从 `OPENAI_API_KEY` 读取，不写入文件，不打印在错误信息里；HTTP 错误只附带响应体片段。`.gitignore` 忽略 `.env`、`.env.*`、`*.key`、`*.pem`、`bot_home/.secrets/`、运行时的 `conversation.jsonl` / `state.json` 和日志。
 - **真实模型会收到上下文**：不加 `--mock` 时，请求会发送当前人格、记忆和最近对话到 `OPENAI_BASE_URL` 指向的服务。请不要在 `SOUL.md`、`MEMORY.md`、memory、notes、journal 或聊天里放身份证号、银行卡、密码、精确住址等敏感信息；也不要放别人的隐私。`--mock` 不会联网，所有测试也都离线运行。
 - **网页服务没有鉴权**：默认只绑定 `127.0.0.1`，适合本机单人使用。不要用 `--host 0.0.0.0` 暴露到不可信网络（程序会打印警告）；它没有登录、HTTPS、CSRF 防护或限流。
