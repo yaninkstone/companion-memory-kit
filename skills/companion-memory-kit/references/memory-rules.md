@@ -71,7 +71,7 @@ At the end of a session (or every ~6 user turns), run through this quickly:
 3. **Write** index lines (dated) and topic details. Keep each item one or two lines.
 4. **Wants**: if the user states a goal or wish, update `notes/wants.md` and add a dated index line pointing to it.
 5. **Journal**: add today's entry — or append a line to it.
-6. **Never** touch `SOUL.md`. **Ask** before saving sensitive things.
+6. **Never** touch `SOUL.md`. **Ask** before saving sensitive things. **Before the first automatic write**, give the user the one-line notice: what you will save to the plain Markdown files in their home, that the files stay local and are theirs to read/edit/delete, and how to stop or delete (`forget` a term, or delete the home folder); if they decline, do not save automatically.
 7. **Be honest**: if you are not sure something is true or wanted, leave it out.
 
 ## Forgetting

@@ -181,7 +181,7 @@ python -m companion_memory audit --home bot_home --strict # 警告也按失败�
 npx skills add yaninkstone/companion-memory-kit
 ```
 
-会把 `skills/companion-memory-kit/`（`SKILL.md` + `references/` + `templates/`）安装为一个独立的 Markdown 记忆协议；本仓库的 Python 实现是可选的。
+会把 `skills/companion-memory-kit/`（`SKILL.md` + `references/` + `templates/`）安装为一个独立的 Markdown 记忆协议；本仓库的 Python 实现是可选的。纯技能安装只包含协议和模板，不含 `companion_memory` Python 包；协议默认的 `.companion-home/` 与仓库示例的 `bot_home/` 布局相同，只是文件夹名不同。
 
 ### 通过 Claude Code plugin marketplace 安装
 
@@ -372,6 +372,7 @@ schtasks /Create /TN "CompanionProactive" /SC DAILY /ST 09:00 /TR "python -m com
 ## 安全与隐私
 
 - **本地优先**：记忆是 `bot_home/` 下的纯文本 Markdown，你可以直接查看、备份、修改或删除；没有数据库、没有云同步、没有遥测。
+- **自动保存前先告知**：技能协议要求 agent 在第一次自动写入记忆前，用一两句话告诉用户会保存什么（home 下纯文本 Markdown 文件里的长期事实、计划与偏好）、这些文件只在本地且可读可改可删，以及如何停止或删除（用 `forget`，或删掉整个 home）；用户拒绝时不要自动保存。
 - **白名单写入**：`consolidate` 只能写 `MEMORY.md`（追加索引行）、`memory/*.md`、`notes/*.md`、`journal/YYYY-MM-DD.md`。**没有任何写入路径可以修改 `SOUL.md`**，人格只由人手动编辑。路径校验会拒绝 `..`、绝对路径、反斜杠、符号链接和非法文件名；先完整校验再写入，校验失败不会落盘。
 - **忘记请求**：用户说「忘掉 X」时，协议要求先清 `MEMORY.md`、`memory/*.md`、`journal/*.md`、`notes/*.md` 所有文件里的相关内容，再向用户确认已经删掉。CLI 命令 `forget` 为这些记忆存储实现了这一点：默认预览匹配行，加 `--yes` 才删除并复查残留；`SOUL.md` 和 `conversation.jsonl` 永远不会被它修改（只会打印警告）。
 - **完整性审计**：`audit` 是纯只读命令，不会写入、修改或删除任何文件，也不会创建目录；它只用标准库在本地扫描 `SOUL.md`、`MEMORY.md`、`memory/*.md`、`notes/*.md`、`journal/*.md`，不联网。指针检查只针对 `MEMORY.md` 索引，避免把文档里的示例路径误报为断链。
