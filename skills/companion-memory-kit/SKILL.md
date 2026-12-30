@@ -62,6 +62,8 @@ When asked to prepare a check-in (for example from a scheduled prompt), read `ME
 
 This protocol is also implemented as a zero-dependency Python package (`companion_memory`, Python 3.10+) in the `companion-memory-kit` repository. It uses the same layout under `bot_home/` (`SOUL.md`, `MEMORY.md`, `memory/`, `journal/`, `notes/`, plus runtime files).
 
+The reference implementation provides a read-only `python -m companion_memory audit` check for a home's integrity (it never writes to disk).
+
 - `python -m companion_memory chat --home bot_home` — interactive terminal chat
 - add `--mock` to any command to run offline with no API key
 - `python -m companion_memory serve` — local web chat UI

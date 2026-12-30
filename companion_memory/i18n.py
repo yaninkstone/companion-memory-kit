@@ -101,6 +101,34 @@ _TEXTS: dict[str, dict[str, str]] = {
         "cli_consolidate_help": "手动运行一次记忆整理",
         "cli_consolidate_recent_limit_help": "交给整理器的最近消息条数（默认 20）",
         "cli_proactive_help": "生成一条主动问候（供外部 cron/计划任务调用）",
+        "cli_audit_help": (
+            "只读检查记忆 home 的完整性（断开的文件指针、重复/无日期索引行、"
+            "空/孤儿/超大文件）"
+        ),
+        "cli_audit_json_help": "输出 JSON 结果（机器可读）",
+        "cli_audit_strict_help": "把警告也当作失败（退出码 1）",
+        "audit_header": "记忆 home 审计: {home}",
+        "audit_line": "  {label} [{code}] {where}: {message}",
+        "audit_clean": "未发现问题（扫描 {files} 个文件）。",
+        "audit_summary": "汇总: {errors} 个错误, {warnings} 个警告（扫描 {files} 个文件）",
+        "audit_severity_error": "错误",
+        "audit_severity_warning": "警告",
+        "audit_missing_file": "缺少必需文件 {file}",
+        "audit_broken_pointer": "指向不存在的文件: {target}",
+        "audit_unsafe_pointer": "指针越出 home 或路径不安全: {target}",
+        "audit_duplicate_index": (
+            "重复的索引行（首次出现在第 {first} 行）: {text}"
+        ),
+        "audit_undated_index": "索引行没有以 YYYY-MM-DD 日期开头",
+        "audit_index_too_long": (
+            "MEMORY.md 有 {count} 条索引行，超过建议上限 {max} 条"
+        ),
+        "audit_empty_file": "文件为空（空主题文件应删除）",
+        "audit_oversized_file": (
+            "文件有 {chars} 字符，超过上限 {max} 字符"
+        ),
+        "audit_orphan_topic": "主题文件没有被 MEMORY.md 索引行引用",
+        "audit_bad_journal_name": "日记文件名不是 YYYY-MM-DD.md",
         "cli_lang_help": "界面语言：zh（默认）或 en（也可用环境变量 COMPANION_LANG）",
         "cli_unknown_command": "未知命令: {command}",
         "cli_home_missing": (
@@ -361,6 +389,49 @@ _TEXTS: dict[str, dict[str, str]] = {
         "cli_proactive_help": (
             "Generate one proactive greeting (for external cron/scheduler)"
         ),
+        "cli_audit_help": (
+            "Read-only integrity check of the memory home (broken file "
+            "pointers, duplicate/undated index lines, empty/orphan/oversized "
+            "files)"
+        ),
+        "cli_audit_json_help": "Print machine-readable JSON instead of text",
+        "cli_audit_strict_help": "Treat warnings as failures (exit code 1)",
+        "audit_header": "Memory home audit: {home}",
+        "audit_line": "  {label} [{code}] {where}: {message}",
+        "audit_clean": "No issues found (scanned {files} file(s)).",
+        "audit_summary": (
+            "Summary: {errors} error(s), {warnings} warning(s) "
+            "(scanned {files} file(s))"
+        ),
+        "audit_severity_error": "ERROR",
+        "audit_severity_warning": "WARN",
+        "audit_missing_file": "Missing required file {file}",
+        "audit_broken_pointer": (
+            "Points to a file that does not exist: {target}"
+        ),
+        "audit_unsafe_pointer": (
+            "Pointer escapes the home or is unsafe: {target}"
+        ),
+        "audit_duplicate_index": (
+            "Duplicate index line (first seen at line {first}): {text}"
+        ),
+        "audit_undated_index": (
+            "Index line does not start with a YYYY-MM-DD date"
+        ),
+        "audit_index_too_long": (
+            "MEMORY.md has {count} index lines, above the suggested maximum "
+            "of {max}"
+        ),
+        "audit_empty_file": (
+            "File is empty (empty topic files should be deleted)"
+        ),
+        "audit_oversized_file": (
+            "File has {chars} characters, above the {max}-character limit"
+        ),
+        "audit_orphan_topic": (
+            "Topic file is not referenced by any MEMORY.md index line"
+        ),
+        "audit_bad_journal_name": "Journal filename is not YYYY-MM-DD.md",
         "cli_lang_help": (
             "Interface language: zh (default) or en (also via COMPANION_LANG)"
         ),

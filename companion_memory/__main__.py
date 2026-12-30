@@ -1,4 +1,4 @@
-"""CLI entry point: ``python -m companion_memory [serve|chat|consolidate|proactive|forget]``."""
+"""CLI entry point: ``python -m companion_memory [serve|chat|consolidate|proactive|forget|audit]``."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from datetime import date
 from pathlib import Path
 from typing import Sequence
 
-from . import __version__, chat, forget, i18n, memory, proactive
+from . import __version__, audit, chat, forget, i18n, memory, proactive
 from .llm import LLMError
 from .server import ServerState, serve
 
@@ -165,6 +165,19 @@ def build_parser(lang: str | None = None) -> argparse.ArgumentParser:
     forget_parser.add_argument("query", help=T("cli_forget_query_help"))
     forget_parser.add_argument(
         "--yes", action="store_true", help=T("cli_forget_yes_help")
+    )
+
+    audit_parser = sub.add_parser("audit", help=T("cli_audit_help"))
+    add_shared(audit_parser)
+    audit_parser.add_argument(
+        "--json",
+        action="store_true",
+        help=T("cli_audit_json_help"),
+    )
+    audit_parser.add_argument(
+        "--strict",
+        action="store_true",
+        help=T("cli_audit_strict_help"),
     )
 
     return parser
@@ -418,6 +431,22 @@ def _cmd_forget(args: argparse.Namespace, lang: str) -> int:
     )
 
 
+def _cmd_audit(args: argparse.Namespace, lang: str) -> int:
+    home = _resolve_home(args, lang)
+    if home is None:
+        return 2
+    result = audit.audit_home(home, lang=lang)
+    if bool(getattr(args, "json", False)):
+        print(audit.result_to_json(result))
+    else:
+        print(audit.format_report(result, lang))
+    if result.errors:
+        return 1
+    if bool(getattr(args, "strict", False)) and result.warnings:
+        return 1
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     _ensure_utf8_stdio()
     raw_argv = list(sys.argv[1:] if argv is None else argv)
@@ -441,6 +470,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_proactive(args, lang)
     if command == "forget":
         return _cmd_forget(args, lang)
+    if command == "audit":
+        return _cmd_audit(args, lang)
     parser.error(i18n.t(lang, "cli_unknown_command", command=command))
     return 2
 

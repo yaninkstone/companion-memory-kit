@@ -8,7 +8,7 @@ It is not a memory server or a production engine — it is a skeleton you can re
 
 - Your memory is plain text you can read, edit and delete: `SOUL.md` (persona), `MEMORY.md` (index), `memory/*.md` (topic details), `journal/YYYY-MM-DD.md` (daily journal) and `notes/wants.md` (optional) live in `bot_home/` — no database, no telemetry.
 - The model proposes; the program writes: every N turns a `consolidate` call returns JSON, and the program validates it against a whitelist before touching files — `SOUL.md` is human-only, and `..`, absolute paths, symlinks and unknown fields are rejected.
-- Verifiable offline: Python 3.10+ standard library only, zero third-party dependencies, a `--mock` mode (no API key) that runs in 2 minutes, and 90 offline tests covering memory I/O, validation, consolidation and the local web server (1 skipped on Windows without symlink permission).
+- Verifiable offline: Python 3.10+ standard library only, zero third-party dependencies, a `--mock` mode (no API key) that runs in 2 minutes, and 113 offline tests covering memory I/O, validation, consolidation, audit and the local web server (1 skipped on Windows without symlink permission).
 - Compatible with OpenAI-style Chat Completions APIs (OpenAI, DeepSeek, and others all work)
 - All example personas and content are fictional
 
@@ -133,6 +133,9 @@ python -m companion_memory proactive --mock --date 2026-01-02
 
 # Preview/remove a term from every memory file (preview only by default; add --yes to remove)
 python -m companion_memory forget "coffee" --home bot_home
+
+# Read-only integrity check of a memory home (modifies nothing)
+python -m companion_memory audit --home bot_home
 ```
 
 ### Forget a term (`forget`)
@@ -145,6 +148,20 @@ python -m companion_memory forget "coffee" --home bot_home
 ```
 
 By default it is a dry-run preview; with `--yes` it removes every matching line from all four stores and re-scans to report residual matches. A `memory/<topic>.md` file that becomes empty (or whitespace-only) is deleted, while `MEMORY.md`, `notes/*.md`, and `journal/*.md` are kept even if they become empty. `SOUL.md` is never modified (the persona is human-only and must be edited by hand), and `conversation.jsonl` is not edited in v1; if either matches, the command prints a warning (edit the persona by hand; the raw chat log still contains matching messages).
+
+### Audit a memory home (`audit`)
+
+`audit` checks the integrity of a memory home without changing anything: required files (`SOUL.md`, `MEMORY.md`), date format and duplicates in the index, broken or unsafe file pointers in `MEMORY.md`, empty or oversized files, orphan topic files, and journal filenames. It never writes, modifies or deletes any file, and never creates directories:
+
+```bash
+python -m companion_memory audit --home bot_home
+python -m companion_memory audit --home bot_home --json   # machine-readable output
+python -m companion_memory audit --home bot_home --strict # treat warnings as failures
+```
+
+Errors (exit code 1) are `missing-file`, `broken-pointer`, `unsafe-pointer`, and `duplicate-index-line`; warnings (exit code 0 by default, or 1 with `--strict`) are `undated-index-line`, `index-too-long`, `empty-file`, `oversized-file`, `orphan-topic`, and `bad-journal-name`. Missing `memory/`, `notes/`, or `journal/` directories are not issues. Pointers are checked only in the `MEMORY.md` index, so example paths in `notes/`, journals, and docs (such as `memory/work.md` or `journal/YYYY-MM-DD.md`) are not flagged. `--json` prints `home`, `files_scanned`, `errors`, `warnings`, and `issues` with the same exit-code rules; `--lang en` selects the English messages.
+
+Running `audit` after `forget` is the recommended check: `forget` removes matching lines (including emptied `memory/<topic>.md` files) but does not repair index-to-file links, so an audit right after may report an `orphan-topic` warning (index line removed, topic keeps only its heading) or a `broken-pointer` error (vague index line whose heading-less topic file was emptied and deleted).
 
 Notes:
 
@@ -256,8 +273,9 @@ companion-memory-kit/
 │   └── notes/wants.md
 ├── companion_memory/             Python standard library only
 │   ├── __init__.py
-│   ├── __main__.py               command-line entry point (serve/chat/consolidate/proactive/forget)
+│   ├── __main__.py               command-line entry point (serve/chat/consolidate/proactive/forget/audit)
 │   ├── forget.py                 auditable forget: preview/remove a term across memory stores and check residual matches
+│   ├── audit.py                  read-only audit: checks home integrity (broken pointers, duplicate/undated index lines, empty/orphan/oversized files, etc.)
 │   ├── memory.py                 read/write, whitelist validation, writing consolidate results to disk
 │   ├── llm.py                    OpenAI-compatible calls + mock stub + JSON parsing
 │   ├── chat.py                   one chat turn, prompt assembly, triggering consolidation
@@ -272,7 +290,8 @@ companion-memory-kit/
     ├── test_proactive.py
     ├── test_server.py
     ├── test_cli.py
-    └── test_forget.py
+    ├── test_forget.py
+    └── test_audit.py
 ```
 
 ### Data flow
@@ -325,6 +344,7 @@ companion-memory-kit/
 | `chat.py` | Assembles the system prompt and messages; `run_turn` records the conversation, updates the counter, and triggers consolidation; `consolidate` / `consolidate_and_reset` |
 | `proactive.py` | Assembles the proactive greeting prompt (persona + memory + wants + journal + date) and generates one greeting |
 | `forget.py` | Previews/removes a literal term across memory stores; re-scans for residual matches; only warns about `SOUL.md` and `conversation.jsonl` without editing them |
+| `audit.py` | Read-only integrity check of a memory home: missing required files, duplicate/undated index lines, broken/unsafe pointers, empty/oversized/orphan files, journal filenames; writes nothing |
 | `i18n.py` | Language resolution (`--lang` > `COMPANION_LANG` > `zh`) and built-in Chinese/English user-facing strings and prompts |
 | `server.py` | `GET /` single-page UI, `GET /api/state`, `POST /chat`, `POST /consolidate`; listens only on `127.0.0.1` by default |
 | `__main__.py` | argparse subcommands and options |
@@ -354,6 +374,7 @@ It is recommended to redirect the output to a log or connect your own notificati
 - **Local-first**: Memory is plain-text Markdown under `bot_home/`, which you can inspect, back up, edit, or delete directly; there is no database, no cloud sync, and no telemetry.
 - **Whitelisted writes**: `consolidate` can only write `MEMORY.md` (appending index lines), `memory/*.md`, `notes/*.md`, and `journal/YYYY-MM-DD.md`. **No write path can modify `SOUL.md`**; the persona can only be edited manually by a human. Path validation rejects `..`, absolute paths, backslashes, symlinks, and invalid filenames; validation completes before anything is written, and a failed validation writes nothing to disk.
 - **Forget requests**: when the user says "forget X", the protocol requires cleaning X from every file in the home (`MEMORY.md`, `memory/*.md`, `journal/*.md`, `notes/*.md`) before confirming to the user that it is gone. The CLI command `forget` implements this for the memory stores: it previews matching lines by default and removes them with `--yes`, while `SOUL.md` and `conversation.jsonl` are never edited by it (only warned about).
+- **Integrity audit**: `audit` is strictly read-only — it never writes, modifies, or deletes any file and never creates directories; it scans `SOUL.md`, `MEMORY.md`, `memory/*.md`, `notes/*.md`, and `journal/*.md` locally with the standard library only and makes no network requests. Pointer checks look only at the `MEMORY.md` index so example paths in documentation are not misreported as broken links.
 - **No default secrets in chat logs**: The API key is read only from `OPENAI_API_KEY`, is never written to files, and is not printed in error messages; HTTP errors include only a snippet of the response body. `.gitignore` ignores `.env`, `.env.*`, `*.key`, `*.pem`, `bot_home/.secrets/`, the runtime `conversation.jsonl` / `state.json`, and logs.
 - **The real model receives context**: Without `--mock`, requests send the current persona, memory, and recent conversation to the service pointed to by `OPENAI_BASE_URL`. Please do not put ID numbers, bank cards, passwords, exact addresses, or other sensitive information—or other people's private information—in `SOUL.md`, `MEMORY.md`, memory, notes, journal, or chat. `--mock` makes no network requests, and all tests also run offline.
 - **The web server has no authentication**: It binds only to `127.0.0.1` by default, which is suitable for local single-user use. Do not use `--host 0.0.0.0` to expose it to untrusted networks (the program prints a warning); it has no login, HTTPS, CSRF protection, or rate limiting.
