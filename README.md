@@ -130,7 +130,21 @@ python -m companion_memory consolidate --mock
 # 生成一条主动问候（只读，不改任何文件）
 python -m companion_memory proactive --mock
 python -m companion_memory proactive --mock --date 2026-01-02
+
+# 预览/清理所有记忆文件里的某个词（默认只预览，--yes 才删除）
+python -m companion_memory forget "咖啡" --home bot_home
 ```
+
+### 忘记某个词（`forget`）
+
+`forget` 会在所有可编辑记忆文件（`MEMORY.md`、`memory/*.md`、`notes/*.md`、`journal/*.md`）里按字面、不区分大小写查找一个词：
+
+```bash
+# 默认只预览匹配的文件、行号和内容，不修改任何文件；确认后加 --yes 删除
+python -m companion_memory forget "咖啡" --home bot_home
+```
+
+默认是 dry-run 预览；加 `--yes` 才会整行删除所有匹配行，并重新扫描报告残留匹配。清空（或只剩空白）的 `memory/<topic>.md` 会被删除，`MEMORY.md`、`notes/*.md`、`journal/*.md` 即使清空也会保留。`SOUL.md` 永远不改（人格只能由人手动编辑），`conversation.jsonl` 在 v1 也不改；两者若命中都会打印警告（人格需手动修改 / 原始聊天记录里仍有多少条匹配消息）。
 
 说明：
 
@@ -242,7 +256,8 @@ companion-memory-kit/
 │   └── notes/wants.md
 ├── companion_memory/             仅用 Python 标准库
 │   ├── __init__.py
-│   ├── __main__.py               命令行入口（serve/chat/consolidate/proactive）
+│   ├── __main__.py               命令行入口（serve/chat/consolidate/proactive/forget）
+│   ├── forget.py                 可审计的忘记：预览/删除所有记忆存储里的词并复查残留
 │   ├── memory.py                 读写、白名单校验、consolidate 结果落盘
 │   ├── llm.py                    OpenAI 兼容调用 + mock stub + JSON 解析
 │   ├── chat.py                   一轮对话、提示词组装、触发整理
@@ -256,7 +271,8 @@ companion-memory-kit/
     ├── test_chat.py
     ├── test_proactive.py
     ├── test_server.py
-    └── test_cli.py
+    ├── test_cli.py
+    └── test_forget.py
 ```
 
 ### 数据流
@@ -308,6 +324,7 @@ companion-memory-kit/
 | `llm.py` | 读取 `OPENAI_*` 环境变量；用 `urllib.request` 调 OpenAI 兼容接口；`--mock` 确定性 stub（chat / consolidate / proactive）；`parse_json_object` 容错解析 |
 | `chat.py` | 组装 system prompt 与消息；`run_turn` 记录对话、计数、触发整理；`consolidate` / `consolidate_and_reset` |
 | `proactive.py` | 组装主动问候提示词（人格 + 记忆 + 想要 + 日记 + 日期），生成一句问候 |
+| `forget.py` | 在所有记忆存储里按字面预览/删除某个词；复查残留；`SOUL.md` 与 `conversation.jsonl` 只警告不改 |
 | `i18n.py` | 语言解析（`--lang` > `COMPANION_LANG` > `zh`）与内置中英文界面文案、提示词 |
 | `server.py` | `GET /` 单页 UI、`GET /api/state`、`POST /chat`、`POST /consolidate`；默认只监听 `127.0.0.1` |
 | `__main__.py` | argparse 子命令与参数 |
@@ -336,7 +353,7 @@ schtasks /Create /TN "CompanionProactive" /SC DAILY /ST 09:00 /TR "python -m com
 
 - **本地优先**：记忆是 `bot_home/` 下的纯文本 Markdown，你可以直接查看、备份、修改或删除；没有数据库、没有云同步、没有遥测。
 - **白名单写入**：`consolidate` 只能写 `MEMORY.md`（追加索引行）、`memory/*.md`、`notes/*.md`、`journal/YYYY-MM-DD.md`。**没有任何写入路径可以修改 `SOUL.md`**，人格只由人手动编辑。路径校验会拒绝 `..`、绝对路径、反斜杠、符号链接和非法文件名；先完整校验再写入，校验失败不会落盘。
-- **忘记请求**：用户说「忘掉 X」时，协议要求先清 `MEMORY.md`、`memory/*.md`、`journal/*.md`、`notes/*.md` 所有文件里的相关内容，再向用户确认已经删掉。
+- **忘记请求**：用户说「忘掉 X」时，协议要求先清 `MEMORY.md`、`memory/*.md`、`journal/*.md`、`notes/*.md` 所有文件里的相关内容，再向用户确认已经删掉。CLI 命令 `forget` 为这些记忆存储实现了这一点：默认预览匹配行，加 `--yes` 才删除并复查残留；`SOUL.md` 和 `conversation.jsonl` 永远不会被它修改（只会打印警告）。
 - **聊天记录不含默认密钥**：API key 只从 `OPENAI_API_KEY` 读取，不写入文件，不打印在错误信息里；HTTP 错误只附带响应体片段。`.gitignore` 忽略 `.env`、`.env.*`、`*.key`、`*.pem`、`bot_home/.secrets/`、运行时的 `conversation.jsonl` / `state.json` 和日志。
 - **真实模型会收到上下文**：不加 `--mock` 时，请求会发送当前人格、记忆和最近对话到 `OPENAI_BASE_URL` 指向的服务。请不要在 `SOUL.md`、`MEMORY.md`、memory、notes、journal 或聊天里放身份证号、银行卡、密码、精确住址等敏感信息；也不要放别人的隐私。`--mock` 不会联网，所有测试也都离线运行。
 - **网页服务没有鉴权**：默认只绑定 `127.0.0.1`，适合本机单人使用。不要用 `--host 0.0.0.0` 暴露到不可信网络（程序会打印警告）；它没有登录、HTTPS、CSRF 防护或限流。
