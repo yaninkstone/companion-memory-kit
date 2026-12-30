@@ -82,6 +82,8 @@ When the user says "forget X":
 3. If a whole topic is gone, delete the empty topic file.
 4. Only after every file is clean, confirm briefly what was removed and where. Never say it is forgotten while a copy remains; if you deliberately keep a minimal record (e.g. that a deletion happened), tell the user exactly what you kept.
 
+In the reference implementation, `python -m companion_memory forget "<term>"` previews matches and `--yes` removes them from all memory stores; `SOUL.md` and `conversation.jsonl` are not edited.
+
 ## Proactive check-in prompt
 
 When you are asked to prepare a check-in, read `MEMORY.md` and the dated lines in `memory/` and `notes/wants.md`, then outline:

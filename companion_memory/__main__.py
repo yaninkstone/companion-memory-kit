@@ -1,4 +1,4 @@
-"""CLI entry point: ``python -m companion_memory [serve|chat|consolidate|proactive]``."""
+"""CLI entry point: ``python -m companion_memory [serve|chat|consolidate|proactive|forget]``."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from datetime import date
 from pathlib import Path
 from typing import Sequence
 
-from . import __version__, chat, i18n, memory, proactive
+from . import __version__, chat, forget, i18n, memory, proactive
 from .llm import LLMError
 from .server import ServerState, serve
 
@@ -159,6 +159,13 @@ def build_parser(lang: str | None = None) -> argparse.ArgumentParser:
         "proactive", help=T("cli_proactive_help")
     )
     add_shared(proactive_parser)
+
+    forget_parser = sub.add_parser("forget", help=T("cli_forget_help"))
+    add_shared(forget_parser)
+    forget_parser.add_argument("query", help=T("cli_forget_query_help"))
+    forget_parser.add_argument(
+        "--yes", action="store_true", help=T("cli_forget_yes_help")
+    )
 
     return parser
 
@@ -399,6 +406,18 @@ def _cmd_proactive(args: argparse.Namespace, lang: str) -> int:
     return 0
 
 
+def _cmd_forget(args: argparse.Namespace, lang: str) -> int:
+    home = _resolve_home(args, lang)
+    if home is None:
+        return 2
+    return forget.run_forget(
+        home,
+        args.query,
+        apply=bool(getattr(args, "yes", False)),
+        lang=lang,
+    )
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     _ensure_utf8_stdio()
     raw_argv = list(sys.argv[1:] if argv is None else argv)
@@ -420,6 +439,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_consolidate(args, lang)
     if command == "proactive":
         return _cmd_proactive(args, lang)
+    if command == "forget":
+        return _cmd_forget(args, lang)
     parser.error(i18n.t(lang, "cli_unknown_command", command=command))
     return 2
 

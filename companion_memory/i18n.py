@@ -123,6 +123,29 @@ _TEXTS: dict[str, dict[str, str]] = {
         "cli_input_prompt": "你> ",
         "cli_consolidate_failed": "整理失败: {error}",
         "cli_proactive_failed": "生成失败: {error}",
+        "cli_forget_help": (
+            "预览或删除所有记忆文件里包含某个词的行（可审计的忘记）"
+        ),
+        "cli_forget_query_help": "要忘记的字面词（不区分大小写，不支持正则）",
+        "cli_forget_yes_help": "真正删除匹配行（不加只预览，不改任何文件）",
+        "forget_empty_query": "遗忘词不能为空。",
+        "forget_file_header": "{path}:",
+        "forget_match_line": "  第 {line_no} 行: {line}",
+        "forget_preview_summary": (
+            "预览：{files} 个文件里有 {lines} 行匹配；加 --yes 才会删除。"
+        ),
+        "forget_no_matches": "没有找到包含「{query}」的行。",
+        "forget_removed_summary": (
+            "已从 {files} 个文件删除 {lines} 行；残留匹配：{residual}"
+        ),
+        "forget_deleted_topic": "已删除清空的记忆文件：{path}",
+        "forget_soul_warning": (
+            "警告：SOUL.md 有 {count} 行匹配——人格只能由人手动改，本命令不动它。"
+        ),
+        "forget_conversation_warning": (
+            "警告：conversation.jsonl 里有 {count} 条消息仍含匹配词；"
+            "本命令不改原始聊天记录。"
+        ),
         # -- LLM client and mock stubs ------------------------------------
         "llm_missing_api_key": (
             "未设置 OPENAI_API_KEY，无法调用真实模型；本地试用请加 --mock。"
@@ -363,6 +386,39 @@ _TEXTS: dict[str, dict[str, str]] = {
         "cli_input_prompt": "You> ",
         "cli_consolidate_failed": "Consolidation failed: {error}",
         "cli_proactive_failed": "Generation failed: {error}",
+        "cli_forget_help": (
+            "Preview or remove lines containing a term from every memory store "
+            "(auditable forgetting)"
+        ),
+        "cli_forget_query_help": (
+            "Literal term to forget (case-insensitive, no regex)"
+        ),
+        "cli_forget_yes_help": (
+            "Actually remove matching lines (without it, only preview and "
+            "change nothing)"
+        ),
+        "forget_empty_query": "The term to forget must not be empty.",
+        "forget_file_header": "{path}:",
+        "forget_match_line": "  line {line_no}: {line}",
+        "forget_preview_summary": (
+            "Preview: {lines} matching line(s) in {files} file(s); "
+            "rerun with --yes to remove."
+        ),
+        "forget_no_matches": "No lines containing \"{query}\" were found.",
+        "forget_removed_summary": (
+            "Removed {lines} line(s) from {files} file(s); "
+            "residual matches: {residual}"
+        ),
+        "forget_deleted_topic": "Deleted empty memory file: {path}",
+        "forget_soul_warning": (
+            "Warning: SOUL.md has {count} matching line(s) — the persona is "
+            "human-only and must be edited by hand; this command did not "
+            "touch it."
+        ),
+        "forget_conversation_warning": (
+            "Warning: conversation.jsonl still contains {count} matching "
+            "message(s); the raw chat log is not edited by this command."
+        ),
         # -- LLM client and mock stubs ------------------------------------
         "llm_missing_api_key": (
             "OPENAI_API_KEY is not set, so the real model cannot be called; "
