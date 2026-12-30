@@ -181,7 +181,7 @@ Notes:
 npx skills add yaninkstone/companion-memory-kit
 ```
 
-Installs `skills/companion-memory-kit/` (`SKILL.md` + `references/` + `templates/`) as a standalone Markdown memory protocol skill; the Python implementation in this repository is optional.
+Installs `skills/companion-memory-kit/` (`SKILL.md` + `references/` + `templates/`) as a standalone Markdown memory protocol skill; the Python implementation in this repository is optional. Pure skill installs contain only the protocol and templates, not the `companion_memory` Python package; the protocol's default `.companion-home/` has the same layout as the repository demo's `bot_home/`, only the folder name differs.
 
 ### Install via the Claude Code plugin marketplace
 
@@ -372,6 +372,7 @@ It is recommended to redirect the output to a log or connect your own notificati
 ## Security and privacy
 
 - **Local-first**: Memory is plain-text Markdown under `bot_home/`, which you can inspect, back up, edit, or delete directly; there is no database, no cloud sync, and no telemetry.
+- **Disclosure before automatic saving**: the skill protocol asks the agent to tell the user, before the first automatic memory write, what it will save (durable facts, plans and preferences in the plain Markdown files under their home), that those files stay local and are theirs to read, edit or delete, and how to stop or delete (`forget`, or deleting the home folder); if the user declines, the agent does not save automatically.
 - **Whitelisted writes**: `consolidate` can only write `MEMORY.md` (appending index lines), `memory/*.md`, `notes/*.md`, and `journal/YYYY-MM-DD.md`. **No write path can modify `SOUL.md`**; the persona can only be edited manually by a human. Path validation rejects `..`, absolute paths, backslashes, symlinks, and invalid filenames; validation completes before anything is written, and a failed validation writes nothing to disk.
 - **Forget requests**: when the user says "forget X", the protocol requires cleaning X from every file in the home (`MEMORY.md`, `memory/*.md`, `journal/*.md`, `notes/*.md`) before confirming to the user that it is gone. The CLI command `forget` implements this for the memory stores: it previews matching lines by default and removes them with `--yes`, while `SOUL.md` and `conversation.jsonl` are never edited by it (only warned about).
 - **Integrity audit**: `audit` is strictly read-only — it never writes, modifies, or deletes any file and never creates directories; it scans `SOUL.md`, `MEMORY.md`, `memory/*.md`, `notes/*.md`, and `journal/*.md` locally with the standard library only and makes no network requests. Pointer checks look only at the `MEMORY.md` index so example paths in documentation are not misreported as broken links.

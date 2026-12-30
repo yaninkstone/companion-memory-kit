@@ -10,6 +10,8 @@ A long-memory protocol for companion-style conversations. Instead of stuffing th
 
 No API keys, no network, no dependencies. The agent's own file tools are enough. Everything stays on the user's machine and can be opened, edited or deleted by them.
 
+This protocol works because the agent follows this file; if your runtime does not auto-load skills, paste `SKILL.md` into the session or system prompt.
+
 ## When to use
 
 - The user wants a companion / long-term chat partner that remembers who they are.
@@ -31,9 +33,14 @@ Default home: `.companion-home/` in the user's workspace, or a folder the user p
 
 Facts about the user — their name, preferred language, what they call the companion — also go into memory (e.g. `memory/people.md` plus a line in `MEMORY.md`) during consolidation. `SOUL.md` holds the companion's persona, tone and boundaries; after setup, only the user edits it.
 
+The repository demo uses `bot_home/` for the same layout — only the folder name differs.
+
 ## Protocol
 
 ### 1. Start of a session
+
+**Before the first automatic memory write**, tell the user in one or two sentences what will be saved — durable facts, plans and preferences in the plain Markdown files under their home — and that everything stays local in files they can read, edit or delete. Tell them how to stop or erase it: ask to `forget` something (removes it from every memory file) or delete the home folder. If they decline, do not save automatically.
+
 1. If the home does not exist: create it with starter files — copy `templates/MEMORY.md`, create the `memory/`, `journal/` and `notes/` folders, and copy `templates/SOUL.md` as the starting point — then ask the user 3–5 questions and write `SOUL.md` together (what to call them, what the companion is called, tone, topics to avoid). Never invent a persona for a real person.
 2. Read `SOUL.md` and `MEMORY.md`.
 3. Pick at most 3 files from `memory/` that match the current conversation and read them.
@@ -42,7 +49,7 @@ Facts about the user — their name, preferred language, what they call the comp
 ### 2. During the conversation
 - Answer in the voice set by `SOUL.md` and use what you read.
 - When the user shares something durable — a fact, preference, date, promise or person — keep it as a memory candidate for the end-of-session consolidation. Do not interrupt the conversation for it; at the end of a session (or whenever the user asks), tell the user briefly what you saved and where.
-- If the user says to forget something, search every file in the home (`MEMORY.md`, `memory/*.md`, `journal/*.md`, `notes/*.md`) and remove or rewrite the matching text in all of them before confirming. Never tell the user something is gone while a copy remains in the journal or notes. In the reference implementation, `python -m companion_memory forget "<term>"` previews matches and `--yes` removes them from all memory stores; `SOUL.md` and `conversation.jsonl` are not edited.
+- If the user says to forget something, search every file in the home (`MEMORY.md`, `memory/*.md`, `journal/*.md`, `notes/*.md`) and remove or rewrite the matching text in all of them before confirming. Never tell the user something is gone while a copy remains in the journal or notes. In the reference implementation, `python -m companion_memory forget "<term>"` previews matches and `--yes` removes them from all memory stores; `SOUL.md` and `conversation.jsonl` are not edited. That Python package ships with the GitHub repository, not in a protocol-only ClawHub install.
 
 ### 3. End of a session (or roughly every 6 user turns)
 Write down only what is worth knowing next time:
@@ -60,7 +67,7 @@ When asked to prepare a check-in (for example from a scheduled prompt), read `ME
 
 ## Runnable implementation (optional)
 
-This protocol is also implemented as a zero-dependency Python package (`companion_memory`, Python 3.10+) in the `companion-memory-kit` repository. It uses the same layout under `bot_home/` (`SOUL.md`, `MEMORY.md`, `memory/`, `journal/`, `notes/`, plus runtime files).
+This protocol is also implemented as a zero-dependency Python package (`companion_memory`, Python 3.10+) in the `companion-memory-kit` repository. It uses the same layout under `bot_home/` (`SOUL.md`, `MEMORY.md`, `memory/`, `journal/`, `notes/`, plus runtime files). A ClawHub install ships only this protocol and its templates — not the Python package — so use the GitHub repository to run the commands below.
 
 The reference implementation provides a read-only `python -m companion_memory audit` check for a home's integrity (it never writes to disk).
 
