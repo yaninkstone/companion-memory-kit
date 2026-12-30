@@ -84,6 +84,8 @@ When the user says "forget X":
 
 In the reference implementation, `python -m companion_memory forget "<term>"` previews matches and `--yes` removes them from all memory stores; `SOUL.md` and `conversation.jsonl` are not edited.
 
+In the reference implementation, `python -m companion_memory audit` provides a read-only check for a home's integrity and never modifies any file.
+
 ## Proactive check-in prompt
 
 When you are asked to prepare a check-in, read `MEMORY.md` and the dated lines in `memory/` and `notes/wants.md`, then outline:
