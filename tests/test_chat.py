@@ -137,7 +137,7 @@ class MockChatTests(unittest.TestCase):
         self.assertEqual(home.turns_since_consolidate(), 0)
         memory_text = home.read_memory_index()
         self.assertIn("团子", memory_text)
-        self.assertIn("主人最近提到：", memory_text)
+        self.assertIn("- 2026-01-02 主人最近提到：", memory_text)
         notes = home.read_topic("memory/notes.md")
         self.assertIn("橘猫", notes)
         self.assertIn("## 最近提到", notes)
