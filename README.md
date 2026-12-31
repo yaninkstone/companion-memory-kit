@@ -8,7 +8,7 @@
 
 - 记忆是你能读、能改、能删的纯文本：`SOUL.md`（人格）、`MEMORY.md`（索引）、`memory/*.md`（主题细节）、`journal/YYYY-MM-DD.md`（日记）、`notes/wants.md`（可选）都在 `bot_home/` 里，没有数据库、没有遥测。
 - 模型只提议，程序才落盘：每 N 轮一次 `consolidate`，模型输出 JSON，程序按白名单校验后才写文件——`SOUL.md` 永远只有人能改，`..`、绝对路径、符号链接、未知字段一律拒绝。
-- 离线可验：只用 Python 3.10+ 标准库、零第三方依赖，自带 `--mock` 离线模式（不用 API key），2 分钟就能跑起来；113 个离线测试覆盖读写、校验、整理、审计与网页服务（Windows 无符号链接权限时 1 个跳过）。
+- 离线可验：只用 Python 3.10+ 标准库、零第三方依赖，自带 `--mock` 离线模式（不用 API key），2 分钟就能跑起来；115 个离线测试覆盖读写、校验、整理、审计与网页服务（Windows 无符号链接权限时 1 个跳过）。
 - 兼容 OpenAI 风格的 Chat Completions API（OpenAI、DeepSeek 等都可以）
 - 示例人物和内容均为虚构
 
