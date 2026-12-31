@@ -8,7 +8,7 @@ It is not a memory server or a production engine — it is a skeleton you can re
 
 - Your memory is plain text you can read, edit and delete: `SOUL.md` (persona), `MEMORY.md` (index), `memory/*.md` (topic details), `journal/YYYY-MM-DD.md` (daily journal) and `notes/wants.md` (optional) live in `bot_home/` — no database, no telemetry.
 - The model proposes; the program writes: every N turns a `consolidate` call returns JSON, and the program validates it against a whitelist before touching files — `SOUL.md` is human-only, and `..`, absolute paths, symlinks and unknown fields are rejected.
-- Verifiable offline: Python 3.10+ standard library only, zero third-party dependencies, a `--mock` mode (no API key) that runs in 2 minutes, and 113 offline tests covering memory I/O, validation, consolidation, audit and the local web server (1 skipped on Windows without symlink permission).
+- Verifiable offline: Python 3.10+ standard library only, zero third-party dependencies, a `--mock` mode (no API key) that runs in 2 minutes, and 115 offline tests covering memory I/O, validation, consolidation, audit and the local web server (1 skipped on Windows without symlink permission).
 - Compatible with OpenAI-style Chat Completions APIs (OpenAI, DeepSeek, and others all work)
 - All example personas and content are fictional
 

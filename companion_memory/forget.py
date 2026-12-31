@@ -62,14 +62,19 @@ def _store_paths(home: BotHome) -> list[tuple[str, Path]]:
             if (
                 entry.is_file()
                 and not entry.is_symlink()
-                and entry.name.endswith(".md")
+                and entry.name.lower().endswith(".md")
             ):
                 result.append((f"{directory_name}/{entry.name}", entry))
     return result
 
 
 def _read_raw_lines(path: Path) -> list[str]:
-    with path.open("r", encoding="utf-8", errors="replace", newline="") as handle:
+    # surrogateescape preserves any non-UTF-8 bytes on untouched lines when
+    # ``--yes`` rewrites a file (the editor may have saved it in a legacy
+    # encoding such as GBK or UTF-16); never corrupt those bytes silently.
+    with path.open(
+        "r", encoding="utf-8", errors="surrogateescape", newline=""
+    ) as handle:
         return handle.read().splitlines(keepends=True)
 
 
@@ -234,7 +239,9 @@ def run_forget(
             path.unlink()
             deleted_topics.append(rel_path)
         else:
-            with path.open("w", encoding="utf-8", newline="") as handle:
+            with path.open(
+                "w", encoding="utf-8", errors="surrogateescape", newline=""
+            ) as handle:
                 handle.write("".join(kept))
 
     residual: list[ForgetMatch] = []

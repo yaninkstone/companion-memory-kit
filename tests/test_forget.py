@@ -338,6 +338,53 @@ class ForgetCliTests(unittest.TestCase):
         self.assertIn("axc", memory_index)
         self.assertNotIn("a.c literal", memory_index)
 
+    def test_uppercase_md_extension_is_scanned_and_forgotten(self) -> None:
+        home = make_home(self, copy_sample=False)
+        root = home.root
+        _write_exact(root / "MEMORY.md", "- 主人住在海边\n")
+        _write_exact(
+            root / "memory" / "People.MD",
+            "## People\n\n- Acorn with Lin\n- 抹茶\n",
+        )
+        preview = _run_cli(
+            ["forget", "acorn", "--home", str(root), "--lang", "en"]
+        )
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        self.assertIn("memory/People.MD", preview.stdout)
+        self.assertIn("Preview: 1 matching line(s) in 1 file(s)", preview.stdout)
+
+        completed = _run_cli(
+            ["forget", "acorn", "--home", str(root), "--lang", "en", "--yes"]
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertIn("Removed 1 line(s) from 1 file(s)", completed.stdout)
+        self.assertIn("residual matches: 0", completed.stdout)
+        text = (root / "memory" / "People.MD").read_text(encoding="utf-8")
+        self.assertNotIn("Acorn", text)
+        self.assertIn("抹茶", text)
+
+    def test_yes_preserves_non_utf8_bytes_on_untouched_lines(self) -> None:
+        home = make_home(self, copy_sample=False)
+        root = home.root
+        gbk = "gbk"
+        kept = "# 主题\n".encode(gbk) + "其他中文行要保住\n".encode(gbk)
+        (root / "memory").mkdir()
+        (root / "memory" / "gbk.md").write_bytes(
+            kept + b"- 2026-01-01 acorn\n"
+        )
+        preview = _run_cli(
+            ["forget", "acorn", "--home", str(root), "--lang", "en"]
+        )
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        self.assertIn("memory/gbk.md", preview.stdout)
+
+        completed = _run_cli(
+            ["forget", "acorn", "--home", str(root), "--lang", "en", "--yes"]
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertIn("residual matches: 0", completed.stdout)
+        self.assertEqual((root / "memory" / "gbk.md").read_bytes(), kept)
+
 
 if __name__ == "__main__":
     unittest.main()
