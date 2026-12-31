@@ -14,6 +14,7 @@ from . import i18n, memory
 from .llm import LLMConfig, LLMError, complete
 
 _INDEX_LINK_RE = re.compile(r"\s*[（(]\s*详见[^）)]*[）)]\s*$")
+_INDEX_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}\s+")
 
 
 def _ensure_home(value: memory.BotHome | str) -> memory.BotHome:
@@ -40,6 +41,7 @@ def _memory_snippet(store: memory.BotHome) -> str:
         candidates.append(_first_fact(store.read_topic(rel_path)))
     for candidate in candidates:
         cleaned = _INDEX_LINK_RE.sub("", candidate).strip()
+        cleaned = _INDEX_DATE_RE.sub("", cleaned).strip()
         if cleaned:
             return cleaned[:40].rstrip() + ("…" if len(cleaned) > 40 else "")
     return ""

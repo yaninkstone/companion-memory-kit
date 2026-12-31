@@ -153,7 +153,10 @@ class CliLanguageTests(unittest.TestCase):
         )
         self.assertNotIn("（mock 回复）", completed.stdout)
         self.assertNotIn("（已自动整理记忆）", completed.stdout)
-        self.assertIn("The user recently mentioned:", home.read_memory_index())
+        self.assertIn(
+            "- 2026-01-02 The user recently mentioned:",
+            home.read_memory_index(),
+        )
         self.assertNotIn("主人最近提到：", home.read_memory_index())
         notes = home.read_topic("memory/notes.md")
         self.assertIn("## Recently mentioned", notes)

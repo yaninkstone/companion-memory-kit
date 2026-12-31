@@ -210,9 +210,17 @@ def mock_response(
         snippet = _snippet(str(context.get("last_user_message") or ""), 30)
         if not snippet:
             snippet = i18n.t(lang, "mock_consolidate_snippet_fallback")
+        today = _snippet(
+            str(context.get("today") or date.today().isoformat()), 20
+        )
         payload = {
             "memory_index_lines": [
-                i18n.t(lang, "mock_consolidate_index", snippet=snippet)
+                i18n.t(
+                    lang,
+                    "mock_consolidate_index",
+                    today=today,
+                    snippet=snippet,
+                )
             ],
             "files": [
                 {

@@ -181,8 +181,7 @@ class AuditTests(unittest.TestCase):
         home = make_home(self)
         result = audit.audit_home(home, lang="en")
         self.assertEqual(result.errors, 0)
-        warnings = {issue.code for issue in result.issues}
-        self.assertIn("undated-index-line", warnings)
+        self.assertEqual(result.issues, [])
         completed = _run_cli(["audit", "--home", str(home.root)])
         self.assertEqual(completed.returncode, 0, completed.stderr)
 

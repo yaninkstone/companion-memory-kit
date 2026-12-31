@@ -191,7 +191,7 @@ _TEXTS: dict[str, dict[str, str]] = {
         ),
         "mock_consolidate_snippet_fallback": "今天聊了聊近况",
         "mock_consolidate_index": (
-            "- 主人最近提到：{snippet}（详见 memory/notes.md）"
+            "- {today} 主人最近提到：{snippet}（详见 memory/notes.md）"
         ),
         "mock_consolidate_content": "## 最近提到\n\n- {snippet}",
         "mock_consolidate_journal": "主人最近提到：{snippet}",
@@ -233,7 +233,7 @@ _TEXTS: dict[str, dict[str, str]] = {
             "不要输出 Markdown 代码块或任何解释。\n\n"
             "JSON 格式：\n"
             "{\n"
-            '  "memory_index_lines": ["- 一行一条长期事实（详见 memory/主题.md）"],\n'
+            '  "memory_index_lines": ["- 2026-01-05 一行一条长期事实（详见 memory/主题.md）"],\n'
             '  "files": [{"path": "memory/主题.md", "mode": "append", '
             '"content": "要写入的 Markdown 内容"}],\n'
             '  "journal": "一句第三人称日记"\n'
@@ -243,6 +243,7 @@ _TEXTS: dict[str, dict[str, str]] = {
             "不要编造，不要把寒暄当事实。\n"
             "- memory_index_lines 每行一条事实，简洁，不重复 MEMORY.md 里已有内容；"
             "可以指向 memory/<topic>.md。\n"
+            "- memory_index_lines 每行以「- YYYY-MM-DD 」日期开头，日期取下方消息里的今天日期。\n"
             "- files 的 path 只能是 memory/<topic>.md、notes/<name>.md 或 "
             "journal/YYYY-MM-DD.md；绝对不能修改 SOUL.md。\n"
             "- mode 只能是 append 或 replace；优先 append；content 要是完整可读的 Markdown。\n"
@@ -511,7 +512,7 @@ _TEXTS: dict[str, dict[str, str]] = {
         ),
         "mock_consolidate_snippet_fallback": "How things have been going lately",
         "mock_consolidate_index": (
-            "- The user recently mentioned: {snippet} (see memory/notes.md)"
+            "- {today} The user recently mentioned: {snippet} (see memory/notes.md)"
         ),
         "mock_consolidate_content": "## Recently mentioned\n\n- {snippet}",
         "mock_consolidate_journal": "The user recently mentioned: {snippet}",
@@ -563,7 +564,7 @@ _TEXTS: dict[str, dict[str, str]] = {
             "explanation.\n\n"
             "JSON format:\n"
             "{\n"
-            '  "memory_index_lines": ["- one long-term fact per line (see memory/topic.md)"],\n'
+            '  "memory_index_lines": ["- 2026-01-05 one long-term fact per line (see memory/topic.md)"],\n'
             '  "files": [{"path": "memory/topic.md", "mode": "append", '
             '"content": "Markdown content to write"}],\n'
             '  "journal": "one third-person journal sentence"\n'
@@ -576,6 +577,8 @@ _TEXTS: dict[str, dict[str, str]] = {
             "- Each memory_index_lines entry is one concise fact; do not "
             "duplicate lines already in MEMORY.md; it may point to "
             "memory/<topic>.md.\n"
+            "- Each memory_index_lines entry starts with a \"- YYYY-MM-DD \" "
+            "date; use the today's-date given in the user message below.\n"
             "- files path may only be memory/<topic>.md, notes/<name>.md, or "
             "journal/YYYY-MM-DD.md; never modify SOUL.md.\n"
             "- mode may only be append or replace; prefer append; content "
