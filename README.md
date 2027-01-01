@@ -8,7 +8,7 @@
 
 - 记忆是你能读、能改、能删的纯文本：`SOUL.md`（人格）、`MEMORY.md`（索引）、`memory/*.md`（主题细节）、`journal/YYYY-MM-DD.md`（日记）、`notes/wants.md`（可选）都在 `bot_home/` 里，没有数据库、没有遥测。
 - 模型只提议，程序才落盘：每 N 轮一次 `consolidate`，模型输出 JSON，程序按白名单校验后才写文件——`SOUL.md` 永远只有人能改，`..`、绝对路径、符号链接、未知字段一律拒绝。
-- 离线可验：只用 Python 3.10+ 标准库、零第三方依赖，自带 `--mock` 离线模式（不用 API key），2 分钟就能跑起来；117 个离线测试覆盖读写、校验、整理、审计与网页服务（Windows 无符号链接权限时 1 个跳过）。
+- 离线可验：只用 Python 3.10+ 标准库、零第三方依赖，自带 `--mock` 离线模式（不用 API key），2 分钟就能跑起来；120 个离线测试覆盖读写、校验、整理、审计与网页服务（Windows 无符号链接权限时 1 个跳过）。
 - 兼容 OpenAI 风格的 Chat Completions API（OpenAI、DeepSeek 等都可以）
 - 示例人物和内容均为虚构
 
@@ -378,7 +378,7 @@ schtasks /Create /TN "CompanionProactive" /SC DAILY /ST 09:00 /TR "python -m com
 - **完整性审计**：`audit` 是纯只读命令，不会写入、修改或删除任何文件，也不会创建目录；它只用标准库在本地扫描 `SOUL.md`、`MEMORY.md`、`memory/*.md`、`notes/*.md`、`journal/*.md`，不联网。指针检查只针对 `MEMORY.md` 索引，避免把文档里的示例路径误报为断链。
 - **聊天记录不含默认密钥**：API key 只从 `OPENAI_API_KEY` 读取，不写入文件，不打印在错误信息里；HTTP 错误只附带响应体片段。`.gitignore` 忽略 `.env`、`.env.*`、`*.key`、`*.pem`、`bot_home/.secrets/`、运行时的 `conversation.jsonl` / `state.json` 和日志。
 - **真实模型会收到上下文**：不加 `--mock` 时，请求会发送当前人格、记忆和最近对话到 `OPENAI_BASE_URL` 指向的服务。请不要在 `SOUL.md`、`MEMORY.md`、memory、notes、journal 或聊天里放身份证号、银行卡、密码、精确住址等敏感信息；也不要放别人的隐私。`--mock` 不会联网，所有测试也都离线运行。
-- **网页服务没有鉴权**：默认只绑定 `127.0.0.1`，适合本机单人使用。不要用 `--host 0.0.0.0` 暴露到不可信网络（程序会打印警告）；它没有登录、HTTPS、CSRF 防护或限流。
+- **网页服务没有鉴权**：默认只绑定 `127.0.0.1`，适合本机单人使用。不要用 `--host 0.0.0.0` 暴露到不可信网络（程序会打印警告）；它会拒绝非 `application/json` 的 POST、跨站 Origin（防浏览器 CSRF），以及绑定 `127.0.0.1` 时非本机的 `Host` 头（防 DNS rebinding），但没有登录、HTTPS 或限流。
 - **记忆投毒与提示词注入**：`consolidate` 会让模型写入记忆文件，理论上恶意对话可能诱导它写入不当内容或指令。人格 `SOUL.md` 不会被改，但建议定期检查 `bot_home/` 的改动（尤其公开演示或多人共用时），把记忆更新当作需要 review 的变更。
 - **无静态加密**：文件以明文保存；如果电脑是多人共用或可能丢失，请用系统磁盘加密和账户权限保护。
 - **示例数据是虚构的**：`bot_home/` 里的「小满」「阿澈」「团子」和日期都是示例，请换成你自己的设定；公开仓库里不要提交真实聊天记录。

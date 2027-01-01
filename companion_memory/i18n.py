@@ -333,6 +333,9 @@ _TEXTS: dict[str, dict[str, str]] = {
         "server_body_not_json": "请求体不是合法的 JSON",
         "server_body_not_object": "请求体必须是 JSON 对象",
         "server_state_error": "无法读取状态",
+        "server_requires_json": "Content-Type 必须是 application/json",
+        "server_origin_rejected": "拒绝跨站请求（Origin/Host 不匹配）",
+        "server_host_rejected": "拒绝非本机 Host 请求",
         "server_bad_message": "message 必须是非空字符串",
         "server_message_too_long": "消息过长（最多 {max} 个字符）",
         "server_internal_error": "服务器内部错误",
@@ -721,6 +724,9 @@ _TEXTS: dict[str, dict[str, str]] = {
         "server_body_not_json": "Request body is not valid JSON",
         "server_body_not_object": "Request body must be a JSON object",
         "server_state_error": "Failed to read state",
+        "server_requires_json": "Content-Type must be application/json",
+        "server_origin_rejected": "Cross-site request rejected (Origin/Host mismatch)",
+        "server_host_rejected": "Rejected request with a non-local Host header",
         "server_bad_message": "message must be a non-empty string",
         "server_message_too_long": (
             "Message is too long (maximum {max} characters)"

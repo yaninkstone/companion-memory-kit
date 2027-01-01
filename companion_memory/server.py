@@ -24,6 +24,15 @@ from . import chat, i18n, memory
 from .llm import LLMError
 
 MAX_REQUEST_BYTES = 64 * 1024
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+class _RequestRejected(ValueError):
+    """Request rejected before reading the body (HTTP status attached)."""
+
+    def __init__(self, message: str, status: int) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 @dataclass
@@ -34,6 +43,7 @@ class ServerState:
     recent_limit: int = chat.DEFAULT_RECENT_MESSAGES
     max_topics: int = chat.DEFAULT_MAX_TOPICS
     lang: str | None = None
+    non_local_host: bool = False
     lock: threading.Lock = field(
         default_factory=threading.Lock, repr=False, compare=False
     )
@@ -75,6 +85,16 @@ class CompanionHandler(BaseHTTPRequestHandler):
 
     def _read_json(self) -> dict[str, Any]:
         lang = self.state.lang
+        content_type = (
+            (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+        )
+        if content_type != "application/json":
+            raise _RequestRejected(
+                i18n.t(lang, "server_requires_json"), 415
+            )
+        origin = self.headers.get("Origin")
+        if origin is not None:
+            self._check_origin(origin, lang)
         raw_length = self.headers.get("Content-Length")
         try:
             length = int(raw_length) if raw_length else 0
@@ -94,6 +114,38 @@ class CompanionHandler(BaseHTTPRequestHandler):
         if not isinstance(data, dict):
             raise ValueError(i18n.t(lang, "server_body_not_object"))
         return data
+
+    def _check_origin(self, origin: str, lang: str | None) -> None:
+        """Reject cross-site browser requests (CSRF / DNS rebinding on localhost)."""
+        parsed = urlsplit(origin)
+        request_host = (self.headers.get("Host") or "").strip().lower()
+        if (
+            parsed.scheme.lower() != "http"
+            or not request_host
+            or parsed.netloc.lower() != request_host
+        ):
+            raise _RequestRejected(
+                i18n.t(lang, "server_origin_rejected"), 403
+            )
+        hostname = (parsed.hostname or "").lower()
+        if not self.state.non_local_host and hostname not in _LOOPBACK_HOSTS:
+            raise _RequestRejected(
+                i18n.t(lang, "server_origin_rejected"), 403
+            )
+
+    def _host_allowed(self) -> bool:
+        """Reject non-loopback Host headers (DNS rebinding) when bound locally."""
+        if self.state.non_local_host:
+            return True
+        raw = (self.headers.get("Host") or "").strip().lower()
+        if not raw:
+            return True
+        if raw.startswith("["):
+            end = raw.find("]")
+            hostname = raw[1:end] if end > 0 else raw
+        else:
+            hostname = raw.split(":", 1)[0]
+        return hostname in _LOOPBACK_HOSTS
 
     def _state_payload(self) -> dict[str, Any]:
         state = self.state
@@ -121,6 +173,11 @@ class CompanionHandler(BaseHTTPRequestHandler):
 
     # -- routes ------------------------------------------------------------
     def do_GET(self) -> None:  # noqa: N802 (http.server API)
+        if not self._host_allowed():
+            self._send_json(
+                {"error": i18n.t(self.state.lang, "server_host_rejected")}, 403
+            )
+            return
         path = urlsplit(self.path).path
         if path in ("/", "/index.html"):
             self._send_html(
@@ -141,6 +198,11 @@ class CompanionHandler(BaseHTTPRequestHandler):
             self._send_json({"error": "not found"}, 404)
 
     def do_POST(self) -> None:  # noqa: N802 (http.server API)
+        if not self._host_allowed():
+            self._send_json(
+                {"error": i18n.t(self.state.lang, "server_host_rejected")}, 403
+            )
+            return
         path = urlsplit(self.path).path
         if path == "/chat":
             self._handle_chat()
@@ -165,6 +227,9 @@ class CompanionHandler(BaseHTTPRequestHandler):
                         max=chat.MAX_USER_MESSAGE_CHARS,
                     )
                 )
+        except _RequestRejected as exc:
+            self._send_json({"error": str(exc)}, exc.status)
+            return
         except ValueError as exc:
             self._send_json({"error": str(exc)}, 400)
             return
@@ -207,6 +272,9 @@ class CompanionHandler(BaseHTTPRequestHandler):
         lang = state.lang
         try:
             self._read_json()
+        except _RequestRejected as exc:
+            self._send_json({"error": str(exc)}, exc.status)
+            return
         except ValueError as exc:
             self._send_json({"error": str(exc)}, 400)
             return
@@ -245,6 +313,7 @@ def make_server(
     state: ServerState, host: str = "127.0.0.1", port: int = 8000
 ) -> ThreadingHTTPServer:
     """Create (but do not start) the HTTP server, useful for tests."""
+    state.non_local_host = host.strip().lower() not in _LOOPBACK_HOSTS
     handler = type("BoundCompanionHandler", (CompanionHandler,), {"state": state})
     return _CompanionHTTPServer((host, port), handler)
 
