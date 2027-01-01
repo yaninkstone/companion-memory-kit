@@ -49,6 +49,7 @@ class ServerTests(unittest.TestCase):
         method: str = "GET",
         payload: object | None = None,
         raw_body: bytes | None = None,
+        extra_headers: dict[str, str] | None = None,
     ) -> tuple[int, dict[str, str], str]:
         data = None
         headers: dict[str, str] = {}
@@ -58,6 +59,8 @@ class ServerTests(unittest.TestCase):
         elif raw_body is not None:
             data = raw_body
             headers["Content-Type"] = "application/json"
+        if extra_headers:
+            headers.update(extra_headers)
         request = urllib.request.Request(
             self.base + path, data=data, method=method, headers=headers
         )
@@ -195,6 +198,77 @@ class ServerTests(unittest.TestCase):
         )
         self.assertEqual(status, 400)
         self.assertIn("最近没有对话可整理", json.loads(body)["error"])
+        self.assertEqual(self.home.read_recent_messages(), [])
+
+    def _raw_request(
+        self,
+        path: str,
+        data: bytes,
+        headers: dict[str, str],
+    ) -> tuple[int, dict[str, str], str]:
+        request = urllib.request.Request(
+            self.base + path, data=data, method="POST", headers=headers
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=10) as response:
+                return (
+                    response.status,
+                    dict(response.headers),
+                    response.read().decode("utf-8"),
+                )
+        except urllib.error.HTTPError as exc:
+            return (
+                exc.code,
+                dict(exc.headers),
+                exc.read().decode("utf-8", errors="replace"),
+            )
+
+    def test_csrf_rejects_non_json_content_type(self) -> None:
+        body = json.dumps({"message": "from a cross-site page"}).encode("utf-8")
+        status, _, _ = self._raw_request(
+            "/chat", body, {"Content-Type": "text/plain"}
+        )
+        self.assertEqual(status, 415)
+        status, _, _ = self._raw_request("/consolidate", b"{}", {})
+        self.assertEqual(status, 415)
+        self.assertEqual(self.home.read_recent_messages(), [])
+
+    def test_csrf_rejects_foreign_origin_but_allows_same_origin(self) -> None:
+        body = json.dumps({"message": "hi"}).encode("utf-8")
+        status, _, _ = self._raw_request(
+            "/chat",
+            body,
+            {"Content-Type": "application/json", "Origin": "https://evil.example"},
+        )
+        self.assertEqual(status, 403)
+        status, _, _ = self._raw_request(
+            "/chat",
+            body,
+            {"Content-Type": "application/json", "Origin": "null"},
+        )
+        self.assertEqual(status, 403)
+        self.assertEqual(self.home.read_recent_messages(), [])
+
+        status, _, payload = self._raw_request(
+            "/chat",
+            body,
+            {"Content-Type": "application/json", "Origin": self.base},
+        )
+        self.assertEqual(status, 200)
+        self.assertIn("hi", json.loads(payload)["reply"])
+
+    def test_dns_rebinding_host_header_is_rejected(self) -> None:
+        status, _, body = self._request(
+            "/api/state", extra_headers={"Host": "evil.example"}
+        )
+        self.assertEqual(status, 403)
+        self.assertIn("error", json.loads(body))
+        status, _, _ = self._raw_request(
+            "/chat",
+            json.dumps({"message": "hi"}).encode("utf-8"),
+            {"Content-Type": "application/json", "Host": "evil.example:8000"},
+        )
+        self.assertEqual(status, 403)
         self.assertEqual(self.home.read_recent_messages(), [])
 
 
