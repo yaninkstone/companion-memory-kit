@@ -69,8 +69,8 @@ class BotHome:
         return os.fspath(self.root)
 
     # -- reads -----------------------------------------------------------
-    def _read(self, path: Path) -> str:
-        return _read_text(path)
+    def _read(self, path: Path, *, errors: str = "replace") -> str:
+        return _read_text(path, errors=errors)
 
     def read_soul(self) -> str:
         return self._read(self.root / SOUL_FILE)
@@ -224,7 +224,7 @@ class BotHome:
                 else normalized + "\n",
             )
         else:
-            existing = _read_text(path)
+            existing = _read_text(path, errors="surrogateescape")
             if existing:
                 if not existing.endswith("\n"):
                     existing += "\n"
@@ -235,7 +235,7 @@ class BotHome:
                 if not normalized or normalized.endswith("\n")
                 else normalized + "\n"
             )
-            _write_text(path, existing + addition)
+            _write_text(path, existing + addition, errors="surrogateescape")
         return path
 
     def append_memory_index(
@@ -243,7 +243,7 @@ class BotHome:
     ) -> list[str]:
         """Append new one-line facts to MEMORY.md, skipping exact duplicates."""
         lang = i18n.resolve_lang(lang)
-        existing = self.read_memory_index()
+        existing = self._read(self.root / MEMORY_INDEX, errors="surrogateescape")
         existing_lines = {line.rstrip() for line in existing.splitlines()}
         added: list[str] = []
         for raw in lines:
@@ -261,7 +261,7 @@ class BotHome:
             if not text.endswith("\n"):
                 text += "\n"
             text += "\n".join(added) + "\n"
-        _write_text(path, text)
+        _write_text(path, text, errors="surrogateescape")
         return added
 
     def append_journal(
@@ -282,14 +282,18 @@ class BotHome:
             return rel
         path = validate_write_path(self.root, rel)
         path.parent.mkdir(parents=True, exist_ok=True)
-        existing = _read_text(path)
+        existing = _read_text(path, errors="surrogateescape")
         if not existing.strip():
             existing = f"# {day_obj.isoformat()}\n\n"
         elif not existing.lstrip().startswith("# "):
             existing = f"# {day_obj.isoformat()}\n\n" + existing.lstrip("\n")
         if not existing.endswith("\n"):
             existing += "\n"
-        _write_text(path, existing + "\n".join(lines) + "\n")
+        _write_text(
+            path,
+            existing + "\n".join(lines) + "\n",
+            errors="surrogateescape",
+        )
         return rel
 
 
@@ -308,9 +312,9 @@ def _normalize_newlines(text: str) -> str:
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
-def _read_text(path: Path) -> str:
+def _read_text(path: Path, *, errors: str = "replace") -> str:
     try:
-        with path.open("r", encoding="utf-8-sig", errors="replace") as handle:
+        with path.open("r", encoding="utf-8-sig", errors=errors) as handle:
             return handle.read().replace("\r\n", "\n").replace("\r", "\n")
     except FileNotFoundError:
         return ""
@@ -318,9 +322,9 @@ def _read_text(path: Path) -> str:
         return ""
 
 
-def _write_text(path: Path, text: str) -> None:
+def _write_text(path: Path, text: str, *, errors: str = "strict") -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
+    with path.open("w", encoding="utf-8", newline="\n", errors=errors) as handle:
         handle.write(text)
 
 
