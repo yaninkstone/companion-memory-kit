@@ -19,7 +19,7 @@ from . import i18n, memory
 _BULLET_RE = re.compile(r"^\s*[-*]\s+(.*)$")
 _INDEX_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}(?!\d)")
 _POINTER_RE = re.compile(
-    r'''(?<![A-Za-z0-9_./-])((?:memory|notes|journal)/[^\s<>"'`()\[\]{}，。、；：（）【】]+\.md)'''
+    r'''(?<![A-Za-z0-9_./-])((?:memory|notes|journal)/[^\s<>"'`()\[\]{}，。、；：（）【】]+(?i:\.md))'''
 )
 _JOURNAL_NAME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}\.md$")
 

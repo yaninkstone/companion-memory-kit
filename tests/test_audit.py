@@ -257,6 +257,23 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(result.errors, 1)
         self.assertEqual(result.warnings, 0)
 
+    def test_uppercase_md_extension_is_recognized_in_pointers(self) -> None:
+        root = _clean_home(self)
+        _write(root, "memory/People.MD", "# People\n\n- A friend\n")
+        _write(
+            root,
+            "MEMORY.md",
+            "# 记忆索引\n\n"
+            "- 2026-01-05 人（详见 memory/People.MD）\n"
+            "- 2026-01-05 缺（详见 memory/Missing.MD）\n",
+        )
+        result = audit.audit_home(memory.BotHome(root), lang="zh")
+        broken = [i for i in result.issues if i.code == "broken-pointer"]
+        orphans = [i for i in result.issues if i.code == "orphan-topic"]
+        self.assertEqual(len(broken), 1)
+        self.assertIn("memory/Missing.MD", broken[0].message)
+        self.assertEqual(orphans, [])
+
 
 if __name__ == "__main__":
     unittest.main()

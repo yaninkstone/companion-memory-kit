@@ -160,6 +160,37 @@ class MemoryReadTests(unittest.TestCase):
         self.assertFalse(raw.startswith(b"\xef\xbb\xbf"))
         self.assertIn("- B", home.read_memory_index())
 
+    def test_append_writes_preserve_non_utf8_bytes(self) -> None:
+        home = make_home(self, copy_sample=False)
+        gbk = "旧记事\r\n第二行\r\n".encode("gbk")
+        for rel, write, read in [
+            (
+                "memory/k.md",
+                lambda: home.write_file("memory/k.md", "new line", mode="append"),
+                lambda: (home.root / "memory" / "k.md").read_bytes(),
+            ),
+            (
+                "MEMORY.md",
+                lambda: home.append_memory_index(["- new fact"]),
+                lambda: (home.root / "MEMORY.md").read_bytes(),
+            ),
+            (
+                "journal/2026-01-02.md",
+                lambda: home.append_journal("2026-01-02", ["new entry"]),
+                lambda: (home.root / "journal" / "2026-01-02.md").read_bytes(),
+            ),
+        ]:
+            with self.subTest(file=rel):
+                path = home.root / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(gbk)
+                write()
+                raw = read()
+                self.assertIn("旧记事".encode("gbk"), raw)
+                self.assertIn("第二行".encode("gbk"), raw)
+                self.assertNotIn(b"\xef\xbf\xbd", raw)
+                self.assertIn(b"new ", raw)
+
 
 class WhitelistWriteTests(unittest.TestCase):
     def test_write_file_allows_whitelisted_paths(self) -> None:
